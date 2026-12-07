@@ -400,8 +400,13 @@ constexpr size_t kRateSetter = 0x78a0ea0;  // set_ImageQualityRate: adrp/ldr del
 constexpr uint32_t kRateSetterCode[3] = {0x90058588, 0xF9429D08, 0xBD1A7900};
 constexpr size_t kRateLoad = 0x7936e20;  // ldr s1, [x8, #0x1a78] en la actualización de RenderOutput
 constexpr uint32_t kRateLoadCode = 0xBD5A7901;
-constexpr float kRates[] = {1.0f, 0.93334f, 0.86667f, 0.80001f, 0.73334f};  // un poco por encima: floor no pierde un píxel
+constexpr float kRates[] = {1.0f, 0.93334f, 0.86667f, 0.80001f, 0.73334f};  // default: preserve the normal resolution ladder
+// G99 Max: extra GPU-bound steps down to ~341x192 from the 640x360 base.
+constexpr float kG99Rates[] = {1.0f, 0.93334f, 0.86667f, 0.80001f, 0.73334f, 0.66667f, 0.60001f, 0.53334f};
 constexpr int kLevels = static_cast<int>(std::size(kRates));
+constexpr int kG99Levels = static_cast<int>(std::size(kG99Rates));
+const float* dynamic_rates() { return NVN_FLAG("g99_dynres") ? kG99Rates : kRates; }
+int dynamic_levels() { return NVN_FLAG("g99_dynres") ? kG99Levels : kLevels; }
 
 // La base elegida: el ratio sobre 960x540 y las líneas, para el log
 struct BaseResolution {
@@ -462,6 +467,9 @@ void dynamic_resolution(int64_t period_ns) {
         return;
     }
     const BaseResolution base = base_resolution();
+    const float* rates = dynamic_rates();
+    const int levels = dynamic_levels();
+    d.level = std::min(d.level, levels - 1);  // changing the profile live cannot leave an out-of-range level
     static int base_logged = 0;
     if (base.lines != base_logged) {
         NVN_LOG("resolución base: %dp (escena %dx%d)%s\n", base.lines, static_cast<int>(960 * base.rate),
@@ -484,30 +492,34 @@ void dynamic_resolution(int64_t period_ns) {
         const double budget = static_cast<double>(period_ns);
         auto last = [&](int k) { return d.samples[(d.next - 1 - k + 180) % 90]; };
         int level = d.level;
-        if (d.count >= 8 && d.since_change >= 15 && level + 1 < kLevels) {
+        if (d.count >= 8 && d.since_change >= 15 && level + 1 < levels) {
             double sum = 0;
             int over = 0;
             for (int k = 0; k < 8; k++) sum += last(k), over += last(k) > budget;
             const bool cpu_fits = nvn::last_frame_run_ns() < 0.85 * budget;
-            if ((sum / 8 > 0.91 * budget || over >= 2) && cpu_fits) level++;
+            if ((sum / 8 > 0.91 * budget || over >= 2) && cpu_fits) {
+                // A severe GPU overrun needs a faster response; the CPU guard above prevents useless resolution drops.
+                const int steps = (sum / 8 > 1.20 * budget || over >= 6) ? 2 : 1;
+                level = std::min(level + steps, levels - 1);
+            }
         }
         if (level == d.level && d.count >= 90 && d.since_change >= 90 && level > 0) {
             int64_t worst = 0;
             for (int k = 0; k < 90; k++) worst = std::max(worst, last(k));
-            const double up = static_cast<double>(kRates[level - 1]) / kRates[level];
+            const double up = static_cast<double>(rates[level - 1]) / rates[level];
             if (worst * up * up < 0.78 * budget) level--;
         }
         if (level != d.level) {
             if (d.logged++ < 40)
-                NVN_LOG("resolución dinámica: x%.3f -> x%.3f (escena ~%dx%d), GPU del juego %.1f ms\n", kRates[d.level],
-                        kRates[level], static_cast<int>(960 * base.rate * kRates[level]),
+                NVN_LOG("resolución dinámica: x%.3f -> x%.3f (escena ~%dx%d), GPU del juego %.1f ms\n", rates[d.level],
+                        rates[level], static_cast<int>(960 * base.rate * kRates[level]),
                         static_cast<int>(540 * base.rate * kRates[level]), gpu / 1e6);
             d.level = level;
             d.since_change = 0;
             d.changes++;
         }
     }
-    const float want = base.rate * kRates[d.level];
+    const float want = base.rate * rates[d.level];
     if (now != want) {
         *rate = want;
         d.written = d.written || want != 1.0f;
@@ -558,7 +570,7 @@ void log_pace(const nvn::Window& w) {
                 "%.1f), GPU working %.1f ms/frame; ejecutor %.1f ms/frame (peor %.1f, %.1f esperando a la GPU); pipelines en NvnSubmit %llu (%.0f ms), "
                 "en segundo plano %llu (%.1f ms esperando pipelines), %llu draws omitidos por traducción, registradas %llu (%.0f ms); traducciones en NvnSubmit %llu (%.0f ms), precargadas %llu "
                 "(%.0f ms)\n",
-                frames / secs, static_cast<unsigned long long>(slow), worst_ns / 1e6, w.present_interval, kRates[g_dynres.level],
+                frames / secs, static_cast<unsigned long long>(slow), worst_ns / 1e6, w.present_interval, dynamic_rates()[g_dynres.level],
                 static_cast<unsigned long long>(std::exchange(g_dynres.changes, 0)),
                 gpu_frames ? gpu_sum / 1e6 / gpu_frames : 0.0, gpu_max / 1e6, gpu_busy / 1e6 / std::max<uint64_t>(frames, 1),
                 run / 1e6 / std::max<uint64_t>(frames, 1),
