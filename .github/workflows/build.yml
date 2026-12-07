@@ -42,6 +42,7 @@ jobs:
       - name: Build G99 test APK
         env:
           LUA_LAB: '1'
+          RELEASE: '1'
           PACKAGE: com.sniper666.re6g99test
           LABEL: RE6 G99 Test
         run: bash tools/build_apk.sh
