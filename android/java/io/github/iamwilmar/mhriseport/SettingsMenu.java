@@ -404,6 +404,10 @@ final class SettingsMenu {
                         put("fast_textures", true);
                         if (v == 3) {
                             for (String key : LOW_END_EXTRA_FLAGS) put(key, true);
+                            // The deferred Vulkan recorder is a single busy thread. Pinning it to the
+                            // G99's A55 cluster can make command recording the bottleneck in crowded
+                            // scenes; let Android schedule it across the available cores instead.
+                            put("record_small_cores", false);
                         }
                     }
                     build();  // (the resolution and frame rate rows below show the new values)
