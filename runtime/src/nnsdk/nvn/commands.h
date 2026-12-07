@@ -199,6 +199,9 @@ struct ReportCounter {
     int type;
     uint64_t address;
 };
+struct ResetCounter {
+    int type;
+};
 // Imagen (storage image) del handle de nvnDeviceGetImageHandle en la ranura `index` de la etapa.
 struct BindImage {
     int stage, index;
@@ -235,7 +238,7 @@ using Command = std::variant<cmd::SetRenderTargets, cmd::ClearColor, cmd::ClearD
                              BlendState, ColorState, ChannelMaskState, DepthStencilState, PolygonState,
                              MultisampleState, cmd::BindVertexAttribs, cmd::BindVertexStreams, cmd::SetPools,
                              cmd::Stencil, cmd::Draw, cmd::Dispatch, cmd::CopyBuffer, cmd::CopyTexture,
-                             cmd::CopyBufferToTexture, cmd::Barrier, cmd::ReportCounter, cmd::BlendColor,
+                             cmd::CopyBufferToTexture, cmd::Barrier, cmd::ReportCounter, cmd::ResetCounter, cmd::BlendColor,
                              cmd::RenderEnable, cmd::ReportValue, cmd::ClearBuffer, cmd::BindImage, cmd::ClearTexture,
                              cmd::UpdateBuffer, cmd::PrimitiveRestart, cmd::FenceSync, cmd::PolygonOffset, cmd::PatchSize, cmd::AlphaRef>;
 

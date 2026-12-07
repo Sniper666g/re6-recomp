@@ -325,7 +325,7 @@ final class SettingsMenu {
 
     private static final String[] LOW_END_EXTRA_FLAGS = {
             "no_shadows", "no_dynamic_shadows", "no_foliage_sway", "effects_lowest",
-            "no_af", "no_fsr", "async_present", "tight_barriers", "barrier_bits", "record_small_cores"
+            "no_af", "no_fsr", "async_present", "tight_barriers", "barrier_bits", "gpu_occlusion", "record_small_cores"
     };
 
     private void saveLowEndExtraFlags() {
@@ -756,6 +756,10 @@ final class SettingsMenu {
                         + "in busy places, but old glitches can come back: blood as big patches, magnified particles, a texture "
                         + "a frame late. Applies at once.", "以准确性换取速度：按游戏存放纹理的位置查找每次绘制的纹理，CPU 改写的纹理隔帧检查。人多的场景 CPU 负担更低，但旧问题可能重现：血迹变成大块、粒子被放大、纹理晚一帧更新。立即生效。"),
                 "fast_textures", false);
+        flag(tr("GPU occlusion queries", "GPU 遮挡查询"),
+                tr("Measures samples that pass depth testing and honors the game's conditional-render commands, so fully hidden draws can be skipped. Experimental: if objects disappear or flicker, turn it off. Takes effect on the next start.",
+                        "测量通过深度测试的样本，并遵循游戏的条件渲染命令，跳过完全被遮挡的绘制。实验性功能：若物体消失或闪烁，请关闭。下次启动生效。"),
+                "gpu_occlusion", false);
         exclusive(tr("Pipeline worker threads", "管线编译线程数"),
                 tr("Threads available to build GPU pipelines. More can finish shader warm-up sooner. "
                         + "A draw waits if its pipeline is still being built. Takes effect on the next start.", "可用于编译 GPU 管线的线程数。增加线程可加快预热；绘制仍会等待正在构建的管线。下次启动生效。"),

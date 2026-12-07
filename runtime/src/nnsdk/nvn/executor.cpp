@@ -1308,7 +1308,13 @@ private:
     int trace_cap() const;
     static constexpr int kCounterSamplesPassed = 1;  // NVNcounterType
     static constexpr int kCounterTimestamp = 0;
-    uint64_t samples_passed_ = 0;
+    uint64_t samples_passed_ = 0;  // fallback when Vulkan occlusion queries are unavailable
+    std::atomic<bool> gpu_occlusion_{false};
+    bool samples_counting_ = false, samples_query_active_ = false;
+    uint32_t samples_query_index_ = 0;
+    std::mutex sample_reports_mutex_;
+    uint64_t samples_passed_total_ = 0;
+    std::unordered_map<uint64_t, uint64_t> sample_reports_known_;
     uint64_t watch_addr_ = 0;
     bool full_trace_ = false;  // DEPURACIÓN: la traza pedida vuelca también los render targets
     struct PrepassArgs {
@@ -1436,6 +1442,15 @@ private:
         // Informes TIMESTAMP de este envío: su valor lo escribe la GPU (vkCmdWriteTimestamp) y se copia a la memoria
         // del juego cuando el envío termina (note_completed), antes de que el juego lo vea terminado.
         VkQueryPool queries = VK_NULL_HANDLE;
+        VkQueryPool sample_queries = VK_NULL_HANDLE;
+        uint32_t sample_query_count = 0;
+        bool sample_query_overflow = false;
+        struct CounterEvent {
+            bool reset;
+            uint32_t query_count;
+            uint64_t address;
+        };
+        std::vector<CounterEvent> sample_query_events;
         struct Stamp {
             uint32_t query;
             uint64_t address;
@@ -1447,6 +1462,7 @@ private:
         bool work_stamps = false;
     };
     static constexpr uint32_t kStampsPerSlot = 64;
+    static constexpr uint32_t kSampleQueries = 1024;
     // Tiempos de GPU para la resolución dinámica del juego (ver ReportCounter): un tick de la GPU en ticks de 614,4 MHz
     // (las unidades de NVN), el comienzo del último frame y lo que tardó.
     double stamp_scale_ = 32.0;
@@ -1511,6 +1527,9 @@ private:
     int scene_vp_w_ = 0, scene_vp_h_ = 0;  // perfil: el viewport de la escena más grande desde el último
     int scene_vp_min_w_ = 1 << 30;         // ...y el ancho más pequeño
     void write_stamps(InFlight& f);
+    void write_sample_counters(InFlight& f);
+    void begin_samples_query();
+    void end_samples_query();
     void note_gpu_time(InFlight& f);
     // DEPURACIÓN: perfil de GPU por pase (<datos>/profile_gpu, se borra solo): un timestamp antes de cada render pass y
     // de cada dispatch de un frame, y el log con lo que tardó cada grupo de pases.
@@ -1647,9 +1666,13 @@ private:
         InFlight* done[kInFlight];
         int n = 0;
         for (InFlight& f : inflight_)
-            if (f.pending && f.submit <= submit && !f.stamps.empty()) done[n++] = &f;
+            if (f.pending && f.submit <= submit &&
+                (!f.stamps.empty() || f.sample_query_count || !f.sample_query_events.empty())) done[n++] = &f;
         std::sort(done, done + n, [](const InFlight* a, const InFlight* b) { return a->submit < b->submit; });
-        for (int k = 0; k < n; k++) write_stamps(*done[k]);
+        for (int k = 0; k < n; k++) {
+            write_stamps(*done[k]);
+            write_sample_counters(*done[k]);
+        }
         for (InFlight& f : inflight_)
             if (f.pending && f.submit <= submit && f.work_stamps) note_gpu_time(f);
         uint64_t c = completed_.load(std::memory_order_relaxed);
@@ -2766,7 +2789,7 @@ constexpr const char* kCommandNames[] = {
     "BindVertexBuffers", "BindUniformBuffers", "BindStorageBuffer", "BindTexture", "BindSampler", "BlendState",
     "ColorState", "ChannelMaskState", "DepthStencilState", "PolygonState", "MultisampleState", "BindVertexAttribs",
     "BindVertexStreams", "SetPools", "Stencil", "Draw", "Dispatch", "CopyBuffer", "CopyTexture", "CopyBufferToTexture",
-    "Barrier", "ReportCounter", "BlendColor", "RenderEnable", "ReportValue", "ClearBuffer", "BindImage", "ClearTexture",
+    "Barrier", "ReportCounter", "ResetCounter", "BlendColor", "RenderEnable", "ReportValue", "ClearBuffer", "BindImage", "ClearTexture",
     "UpdateBuffer", "PrimitiveRestart", "FenceSync", "PolygonOffset", "PatchSize", "AlphaRef"};
 static_assert(std::size(kCommandNames) == std::variant_size_v<Command>);
 
@@ -2783,6 +2806,11 @@ bool Executor::init() {
     if (serial_pipelines_) NVN_LOG("pipelines en un solo hilo (%s): sin precalentado ni async\n", c->props.deviceName);
     warm_started_ = !serial_pipelines_;
     if (warm_started_) std::thread([this] { warm_up(); }).detach();  // vive lo que el proceso (como el de NvnSubmit)
+    VkPhysicalDeviceFeatures query_features{};
+    vkGetPhysicalDeviceFeatures(c->gpu, &query_features);
+    gpu_occlusion_.store(NVN_FLAG("gpu_occlusion") && !NVN_FLAG("no_gpu_occlusion") && query_features.occlusionQuery,
+                         std::memory_order_relaxed);
+    samples_counting_ = gpu_occlusion_.load(std::memory_order_relaxed);
     VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     pci.queueFamilyIndex = c->queue_family;
@@ -2799,6 +2827,22 @@ bool Executor::init() {
         qi.queryType = VK_QUERY_TYPE_TIMESTAMP;
         qi.queryCount = kStampsPerSlot;
         if (vkCreateQueryPool(c->device, &qi, nullptr, &f.queries) != VK_SUCCESS) f.queries = VK_NULL_HANDLE;
+        if (gpu_occlusion_.load(std::memory_order_relaxed)) {
+            VkQueryPoolCreateInfo oq{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+            oq.queryType = VK_QUERY_TYPE_OCCLUSION;
+            oq.queryCount = kSampleQueries;
+            if (vkCreateQueryPool(c->device, &oq, nullptr, &f.sample_queries) != VK_SUCCESS) {
+                f.sample_queries = VK_NULL_HANDLE;
+                gpu_occlusion_.store(false, std::memory_order_relaxed);
+                samples_counting_ = false;
+            }
+        }
+    }
+    if (!gpu_occlusion_.load(std::memory_order_relaxed)) {
+        samples_counting_ = false;
+        NVN_LOG("GPU occlusion queries: off (disabled, unsupported or query-pool creation failed)\n");
+    } else {
+        NVN_LOG("GPU occlusion queries: on (asynchronous Vulkan samples-passed reports)\n");
     }
     {
         uint32_t n = 0;
@@ -2930,6 +2974,14 @@ void Executor::begin() {
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkResetCommandBuffer(cmd_, 0);
     vkBeginCommandBuffer(cmd_, &bi);
+    f.sample_query_count = 0;
+    f.sample_query_events.clear();
+    f.sample_query_overflow = false;
+    samples_query_active_ = false;
+    if (gpu_occlusion_.load(std::memory_order_relaxed) && f.sample_queries) {
+        vkCmdResetQueryPool(cmd_, f.sample_queries, 0, kSampleQueries);
+        if (samples_counting_) begin_samples_query();
+    }
     vk_defer::start(cmd_);  // the driver's recording on its own thread (vk_defer.h)
     recording_ = true;
     if (frame_ == trace_frame_) NVN_LOG("F command buffer begins\n");
@@ -2977,6 +3029,7 @@ void Executor::finish(bool wait) {
     if (inflight_[cur_].work_stamps)
         vkCmdWriteTimestamp(cmd_, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, inflight_[cur_].queries, kStampsPerSlot - 1);
     vk_defer::finish();  // every queued call made before the command buffer ends
+    end_samples_query();  // query began/ended outside render passes and after all deferred draws
     vkEndCommandBuffer(cmd_);
     InFlight& f = inflight_[cur_];
     VkSubmitInfo si{VK_STRUCTURE_TYPE_SUBMIT_INFO};
@@ -3466,6 +3519,79 @@ void Executor::write_stamps(InFlight& f) {
         }
     }
     f.stamps.clear();
+}
+
+
+void Executor::begin_samples_query() {
+    if (!gpu_occlusion_.load(std::memory_order_relaxed) || !samples_counting_ || samples_query_active_ || !cmd_) return;
+    InFlight& f = inflight_[cur_];
+    if (!f.sample_queries) return;
+    if (f.sample_query_count >= kSampleQueries) {
+        f.sample_query_overflow = true;
+        gpu_occlusion_.store(false, std::memory_order_relaxed);
+        NVN_LOG("GPU occlusion queries: disabled (more than %u query intervals in one submission)\n", kSampleQueries);
+        return;
+    }
+    samples_query_index_ = f.sample_query_count++;
+    vkCmdBeginQuery(cmd_, f.sample_queries, samples_query_index_, 0);
+    samples_query_active_ = true;
+}
+
+void Executor::end_samples_query() {
+    if (!samples_query_active_) return;
+    vkCmdEndQuery(cmd_, inflight_[cur_].sample_queries, samples_query_index_);
+    samples_query_active_ = false;
+}
+
+// Consume query results only after the submission fence. Reports are cumulative since the last reset;
+// conditional-render commands compare completed reports, so unknown/in-flight values always draw.
+void Executor::write_sample_counters(InFlight& f) {
+    if (!f.sample_query_count && f.sample_query_events.empty()) return;
+    auto disable = [&](const char* reason) {
+        {
+            std::lock_guard lock(sample_reports_mutex_);
+            samples_passed_total_ = 0;
+            sample_reports_known_.clear();
+        }
+        gpu_occlusion_.store(false, std::memory_order_relaxed);
+        f.sample_query_events.clear();
+        f.sample_query_count = 0;
+        f.sample_query_overflow = false;
+        NVN_LOG("GPU occlusion queries: disabled (%s)\n", reason);
+    };
+    if (!gpu_occlusion_.load(std::memory_order_relaxed) || f.sample_query_overflow || !f.sample_queries) {
+        disable(f.sample_query_overflow ? "query pool exhausted" : "query pool unavailable");
+        return;
+    }
+    std::vector<uint64_t> results(f.sample_query_count);
+    if (f.sample_query_count &&
+        vkGetQueryPoolResults(vk()->device, f.sample_queries, 0, f.sample_query_count,
+                              results.size() * sizeof(uint64_t), results.data(), sizeof(uint64_t),
+                              VK_QUERY_RESULT_64_BIT) != VK_SUCCESS) {
+        disable("query results unavailable after fence");
+        return;
+    }
+    std::lock_guard lock(sample_reports_mutex_);
+    uint32_t consumed = 0;
+    for (const InFlight::CounterEvent& event : f.sample_query_events) {
+        const uint32_t upto = std::min(event.query_count, f.sample_query_count);
+        if (event.reset) {
+            samples_passed_total_ = 0;
+            consumed = upto;  // discard samples before this reset
+        } else {
+            while (consumed < upto) samples_passed_total_ += results[consumed++] != 0;
+            uint64_t report[2] = {samples_passed_total_, 0};
+            asm volatile("mrs %0, cntvct_el0" : "=r"(report[1]));
+            if (event.address) {
+                memcpy(reinterpret_cast<void*>(event.address), report, sizeof report);
+                sample_reports_known_[event.address] = samples_passed_total_;
+            }
+        }
+    }
+    while (consumed < f.sample_query_count) samples_passed_total_ += results[consumed++] != 0;
+    f.sample_query_events.clear();
+    f.sample_query_count = 0;
+    f.sample_query_overflow = false;
 }
 
 void Executor::retire_texture(Texture& t) {
@@ -4064,16 +4190,25 @@ void Executor::apply(const Command& c) {
             } else if constexpr (std::is_same_v<T, cmd::AlphaRef>) {
                 st_.alpha_ref = v.ref;
             } else if constexpr (std::is_same_v<T, cmd::RenderEnable>) {
+                bool enable = v.enable;
+                if (v.mode >= 2) {
+                    enable = v.mode == 2;
+                } else if (v.mode >= 0 && gpu_occlusion_.load(std::memory_order_relaxed) && v.counters) {
+                    std::lock_guard lock(sample_reports_mutex_);
+                    const auto a = sample_reports_known_.find(v.counters);
+                    const auto b = sample_reports_known_.find(v.counters + 16);
+                    if (a != sample_reports_known_.end() && b != sample_reports_known_.end())
+                        enable = v.mode == 0 ? a->second == b->second : a->second != b->second;
+                    // Unknown or in-flight reports conservatively draw, never cull on stale/uninitialized data.
+                }
                 if (frame_ == trace_frame_ && v.mode >= 0 && !watch_addr_) watch_addr_ = v.counters;
                 if (frame_ == trace_frame_ && v.mode >= 0) {
-                    const auto* c = reinterpret_cast<const uint64_t*>(v.counters);
-                    NVN_LOG("F render enable condicional modo %d, contadores %#llx: %llx %llx\n", v.mode,
-                            static_cast<unsigned long long>(v.counters), static_cast<unsigned long long>(c ? c[0] : 0),
-                            static_cast<unsigned long long>(c ? c[1] : 0));
+                    NVN_LOG("F render enable condicional modo %d, contadores %#llx -> %s\n", v.mode,
+                            static_cast<unsigned long long>(v.counters), enable ? "draw" : "skip");
                 } else if (frame_ == trace_frame_) {
-                    NVN_LOG("F render enable %d\n", v.enable);
+                    NVN_LOG("F render enable %d\n", enable);
                 }
-                st_.render_enabled = v.enable;
+                st_.render_enabled = enable;
             } else if constexpr (std::is_same_v<T, cmd::ClearBuffer>) {
                 // Como CopyBuffer: memoria del juego, se rellena al ejecutar. Si el rango vive entero en un overlay,
                 // el relleno va también a él (patch_overlay); si no, los overlays que lo tocan dejan de valer.
@@ -4203,38 +4338,53 @@ void Executor::apply(const Command& c) {
             } else if constexpr (std::is_same_v<T, cmd::Barrier>) {
                 nvn_barrier(v.bits);
             } else if constexpr (std::is_same_v<T, cmd::ReportCounter>) {
-                // Informe de 16 bytes: {valor, timestamp}. Ejecutamos al momento: el trabajo previo ya está.
-                // SAMPLES_PASSED (1): NieR lo pide por objeto en el pre-pase de profundidad y solo dibuja en color
-                // lo que vio pasar muestras. Sin consultas de oclusión de verdad, todo cuenta como visible (con un
-                // contador creciente, por si compara dos informes).
-                uint64_t report[2] = {0, 0};
-                if (v.type == kCounterSamplesPassed) report[0] = samples_passed_ += uint64_t{1} << 20;
-                if (frame_ == trace_frame_) {
-                    const auto* old = reinterpret_cast<const uint32_t*>(v.address);
-                    NVN_LOG("F ReportCounter había %08x %08x %08x %08x | %08x %08x %08x %08x\n", old[0], old[1], old[2], old[3],
-                            old[4], old[5], old[6], old[7]);
-                }
-                // TIMESTAMP (0): NieR escribe uno al empezar y otro al acabar cada frame, espera a su sync y con la resta
-                // (en ticks de 614,4 MHz, x625/384 a ns en main+0x9bbb08) decide la resolución dinámica: más de 32 ms
-                // la baja, menos de 30 la sube. Con el reloj de la CPU al reproducir veía 32 veces menos y nunca bajaba.
-                // Ahora lo escribe la GPU, y al del final se le suma lo que cuesta el frame generado de LSFG, para que la
-                // resolución deje sitio a los dos (ver write_stamps).
                 InFlight& slot = inflight_[cur_];
-                if (v.type == kCounterTimestamp && gpu_stamps_ && slot.queries && recording_ &&
-                    slot.stamps.size() < kStampsPerSlot - 2) {
-                    const uint32_t q = static_cast<uint32_t>(slot.stamps.size());
-                    vkCmdWriteTimestamp(cmd_, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, slot.queries, q);
-                    const bool end = last_stamp_addr_ && v.address == last_stamp_addr_ + 16;
-                    if (!end) last_stamp_addr_ = v.address;
-                    if (end && frame_ == prof_frame_ && !prof_closed_ && !in_render_pass_) prof_gpu_mark("fin");
-                    run_stamps_++;
-                    slot.stamps.push_back({q, v.address, end ? stamp_extra_ : 0, end});
+                if (v.type == kCounterSamplesPassed && gpu_occlusion_.load(std::memory_order_relaxed)) {
+                    // Drain deferred draws before ending the query. Vulkan queries begin/end outside render passes.
+                    vk_defer::finish();
+                    end_render_pass();
+                    end_samples_query();
+                    slot.sample_query_events.push_back({false, slot.sample_query_count, v.address});
+                    begin_samples_query();
+                    vk_defer::start(cmd_);
                 } else {
-                    asm volatile("mrs %0, cntvct_el0" : "=r"(report[1]));
-                    memcpy(reinterpret_cast<void*>(v.address), report, sizeof report);
+                    // Fallback: preserve the old monotonic sentinel when occlusion queries are unavailable.
+                    uint64_t report[2] = {0, 0};
+                    if (v.type == kCounterSamplesPassed) report[0] = samples_passed_ += uint64_t{1} << 20;
+                    if (frame_ == trace_frame_) {
+                        const auto* old = reinterpret_cast<const uint32_t*>(v.address);
+                        NVN_LOG("F ReportCounter había %08x %08x %08x %08x | %08x %08x %08x %08x\n",
+                                old[0], old[1], old[2], old[3], old[4], old[5], old[6], old[7]);
+                    }
+                    if (v.type == kCounterTimestamp && gpu_stamps_ && slot.queries && recording_ &&
+                        slot.stamps.size() < kStampsPerSlot - 2) {
+                        const uint32_t q = static_cast<uint32_t>(slot.stamps.size());
+                        vkCmdWriteTimestamp(cmd_, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, slot.queries, q);
+                        const bool end = last_stamp_addr_ && v.address == last_stamp_addr_ + 16;
+                        if (!end) last_stamp_addr_ = v.address;
+                        if (end && frame_ == prof_frame_ && !prof_closed_ && !in_render_pass_) prof_gpu_mark("fin");
+                        run_stamps_++;
+                        slot.stamps.push_back({q, v.address, end ? stamp_extra_ : 0, end});
+                    } else {
+                        asm volatile("mrs %0, cntvct_el0" : "=r"(report[1]));
+                        memcpy(reinterpret_cast<void*>(v.address), report, sizeof report);
+                    }
                 }
                 if (frame_ == trace_frame_)
                     NVN_LOG("F ReportCounter tipo %d -> %#llx\n", v.type, static_cast<unsigned long long>(v.address));
+            } else if constexpr (std::is_same_v<T, cmd::ResetCounter>) {
+                if (v.type == kCounterSamplesPassed) {
+                    samples_passed_ = 0;
+                    if (gpu_occlusion_.load(std::memory_order_relaxed)) {
+                        vk_defer::finish();
+                        end_render_pass();
+                        end_samples_query();
+                        inflight_[cur_].sample_query_events.push_back({true, inflight_[cur_].sample_query_count, 0});
+                        samples_counting_ = true;
+                        begin_samples_query();
+                        vk_defer::start(cmd_);
+                    }
+                }
             }
         },
         c);

@@ -127,6 +127,8 @@ final class Ru {
         put("Pipeline worker threads", "Потоки сборки конвейеров");
         put("Asynchronous presentation", "Асинхронный вывод кадров");
         put("GPU texture unswizzle", "Десвайзлинг текстур на GPU");
+        put("GPU occlusion queries", "Аппаратные запросы окклюзии GPU");
+        put("Measures samples that pass depth testing and honors the game's conditional-render commands, so fully hidden draws can be skipped. Experimental: if objects disappear or flicker, turn it off. Takes effect on the next start.", "Измеряет видимые пиксели и позволяет игре пропускать полностью закрытые объекты. Экспериментальная функция: если объекты исчезают или мерцают, отключи её. Требуется перезапуск.");
         put("GPU boost (Adreno)", "Ускорение GPU (Adreno)");
         put("Performance hints", "Подсказки производительности");
         put("Game threads on the fast cores", "Потоки игры на быстрых ядрах");
