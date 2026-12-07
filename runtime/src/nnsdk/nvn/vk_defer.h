@@ -9,6 +9,8 @@
 // finish waits for the replay to catch up before the executor ends and submits the command buffer: the GPU gets
 // exactly what it got before. <data>/no_threaded_record (read at each command buffer's start): the old way.
 
+#include <sys/types.h>
+
 #include "nnsdk/nvn/vk.h"
 
 namespace nvn::vk_defer {
@@ -21,5 +23,8 @@ void start(VkCommandBuffer cmd);
 
 // The executor's finish(), right before vkEndCommandBuffer: waits until every queued call has been made
 void finish();
+
+// Linux TID of the persistent Vulkan command replay worker (0 until it starts).
+pid_t record_thread_id();
 
 }  // namespace nvn::vk_defer

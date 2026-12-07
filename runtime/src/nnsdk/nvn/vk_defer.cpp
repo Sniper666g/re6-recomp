@@ -221,6 +221,7 @@ bool deferred(VkCommandBuffer cmd) { return cmd && cmd == Q.cmd.load(std::memory
 // ---- the replay thread ----
 void replay_loop() {
     pthread_setname_np(pthread_self(), "NvnRecord");
+    g_record_tid.store(static_cast<pid_t>(gettid()), std::memory_order_release);
     // On the fastest cores, beside NvnSubmit, when there are two or more of them (the two prime cores of a Snapdragon 8
     // Elite). With one fastest core (1 prime + 4 performance + 3 small: a Snapdragon 8 Gen 2), not on it: Android puts
     // NvnSubmit, the busier of the two, there, and with this thread tied to the same core they took turns on it (RE6's
@@ -343,6 +344,7 @@ void replay_loop() {
 }
 
 std::atomic<bool> g_installed{false};
+std::atomic<pid_t> g_record_tid{0};
 
 // ---- the wrappers (the driver's signatures) ----
 void VKAPI_PTR w_BeginRenderPass(VkCommandBuffer c, const VkRenderPassBeginInfo* b, VkSubpassContents s) {
@@ -542,6 +544,8 @@ void VKAPI_PTR w_WriteTimestamp(VkCommandBuffer c, VkPipelineStageFlagBits s, Vk
 }
 
 }  // namespace
+
+pid_t record_thread_id() { return g_record_tid.load(std::memory_order_acquire); }
 
 void install(VkContext& c) {
     if (g_installed.exchange(true)) return;

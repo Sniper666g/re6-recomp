@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "nnsdk/nvn/commands.h"
+#include "nnsdk/nvn/vk_defer.h"
 #include "nnsdk/nvn/flags.h"
 #include "nnsdk/nvn/nvn.h"
 
@@ -103,8 +104,13 @@ void perf_hint_frame(int64_t period_ns) {
         return;
     }
     const int64_t target = std::max<int64_t>(period_ns, 8'000'000);
+    // The Vulkan command replay worker is part of the same frame workload. Include it in ADPF so Android can
+    // raise its scheduling/frequency when command recording, rather than the game thread, is the limiting CPU stage.
+    // It is a persistent thread; Android 14 can add it to an already-created session via setThreads().
     std::vector<pid_t> tids = critical_threads();
+    if (const pid_t recorder = vk_defer::record_thread_id(); recorder > 0) tids.push_back(recorder);
     std::sort(tids.begin(), tids.end());
+    tids.erase(std::unique(tids.begin(), tids.end()), tids.end());
     APerformanceHintSession* s = g_session.load();
 
     // Los hilos: la sesión se crea con los que haya; si cambian, se rehace (sin setThreads, Android 13, se queda con los
