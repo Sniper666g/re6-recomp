@@ -309,7 +309,21 @@ void apply_re6_display(const NnsdkHost& host) {
     // Base resolution in handheld mode (the settings menu, read at start): 720p is the game's; 540p for weak phones; 900p or 1080p without
     // docked mode (the window's textures are already docked-sized, 1920x1080).
     uint32_t bw = 1280, bh = 720;
-    if (NVN_FLAG("resolution_1080")) bw = 1920, bh = 1080;
+    const bool custom_resolution = NVN_FLAG("resolution_custom");
+    if (custom_resolution) {
+        const float custom_w = nnsdk::ini::number("custom_width");
+        const float custom_h = nnsdk::ini::number("custom_height");
+        if (std::isfinite(custom_w) && std::isfinite(custom_h) &&
+            custom_w >= 320 && custom_w <= 3840 && custom_h >= 180 && custom_h <= 2160 &&
+            std::floor(custom_w) == custom_w && std::floor(custom_h) == custom_h &&
+            (static_cast<uint32_t>(custom_w) & 1u) == 0 && (static_cast<uint32_t>(custom_h) & 1u) == 0) {
+            bw = static_cast<uint32_t>(custom_w);
+            bh = static_cast<uint32_t>(custom_h);
+            printf("[re6] custom render resolution: %ux%u\n", bw, bh);
+        } else {
+            printf("[re6] invalid custom resolution; using 1280x720\n");
+        }
+    } else if (NVN_FLAG("resolution_1080")) bw = 1920, bh = 1080;
     else if (NVN_FLAG("resolution_900")) bw = 1600, bh = 900;
     else if (NVN_FLAG("resolution_540")) bw = 960, bh = 540;  // weak phones (the HUD is drawn at it too: softer text)
     else if (NVN_FLAG("resolution_360")) bw = 640, bh = 360;  // the weakest (Low-end mode's Toaster: frame rate over looks)

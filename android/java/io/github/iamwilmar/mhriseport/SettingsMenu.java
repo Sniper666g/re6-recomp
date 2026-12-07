@@ -374,6 +374,9 @@ final class SettingsMenu {
                         ini.set("low_end_prev_res", chosen(RESOLUTIONS));
                         ini.set("low_end_prev_fps", chosen(FPS_CAPS));
                         ini.set("low_end_prev_fast", has("fast_textures") ? "1" : "0");
+                        ini.set("low_end_prev_custom", has("resolution_custom") ? "1" : "0");
+                        ini.set("low_end_prev_custom_width", ini.get("custom_width"));
+                        ini.set("low_end_prev_custom_height", ini.get("custom_height"));
                         saveLowEndExtraFlags();
                     } else if (v == 3 && was != 3) {
                         saveLowEndExtraFlags();
@@ -385,10 +388,17 @@ final class SettingsMenu {
                         choose(RESOLUTIONS, previousResolution == null ? "" : previousResolution);
                         choose(FPS_CAPS, previousFps == null ? "" : previousFps);
                         put("fast_textures", "1".equals(ini.get("low_end_prev_fast")));
+                        put("resolution_custom", "1".equals(ini.get("low_end_prev_custom")));
+                        ini.set("custom_width", ini.get("low_end_prev_custom_width"));
+                        ini.set("custom_height", ini.get("low_end_prev_custom_height"));
+                        ini.set("low_end_prev_custom", null);
+                        ini.set("low_end_prev_custom_width", null);
+                        ini.set("low_end_prev_custom_height", null);
                         restoreLowEndExtraFlags();
                     } else {
                         if (was == 3 && v != 3) restoreLowEndExtraFlags();
                         choose(RESOLUTIONS, v >= 2 ? "resolution_360" : "resolution_540");
+                        put("resolution_custom", false);
                         if (SLOW_CAPS.contains(chosen(FPS_CAPS))) choose(FPS_CAPS, "60fps");
                         put("fast_textures", true);
                         if (v == 3) {
@@ -397,6 +407,71 @@ final class SettingsMenu {
                     }
                     build();  // (the resolution and frame rate rows below show the new values)
                 });
+    }
+
+    private void editCustomResolution() {
+        LinearLayout fields = new LinearLayout(activity);
+        fields.setOrientation(LinearLayout.HORIZONTAL);
+        fields.setGravity(Gravity.CENTER_VERTICAL);
+        fields.setPadding(dp(4), dp(8), dp(4), dp(4));
+
+        android.widget.EditText width = new android.widget.EditText(activity);
+        android.widget.EditText height = new android.widget.EditText(activity);
+        width.setSingleLine(true);
+        height.setSingleLine(true);
+        width.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        height.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        width.setHint("Width");
+        height.setHint("Height");
+        width.setText(has("resolution_custom") ? ini.get("custom_width") : "640");
+        height.setText(has("resolution_custom") ? ini.get("custom_height") : "360");
+        width.setTextColor(CREAM);
+        height.setTextColor(CREAM);
+        width.setHintTextColor(DIM);
+        height.setHintTextColor(DIM);
+        width.setSelectAllOnFocus(true);
+        height.setSelectAllOnFocus(true);
+        fields.addView(width, new LinearLayout.LayoutParams(0, dp(52), 1));
+        TextView cross = text("×", 20, GOLD, true);
+        cross.setGravity(Gravity.CENTER);
+        fields.addView(cross, new LinearLayout.LayoutParams(dp(34), dp(48)));
+        fields.addView(height, new LinearLayout.LayoutParams(0, dp(52), 1));
+
+        new android.app.AlertDialog.Builder(activity)
+                .setTitle(tr("Custom 3D resolution", "自定义 3D 分辨率"))
+                .setMessage(tr("Width × height (even numbers, 320×180 to 3840×2160).",
+                        "宽度 × 高度（偶数，范围 320×180 至 3840×2160）。"))
+                .setView(fields)
+                .setNegativeButton(tr("Cancel", "取消"), null)
+                .setPositiveButton(tr("Apply", "应用"), (d, which) -> {
+                    try {
+                        int w = Integer.parseInt(width.getText().toString().trim());
+                        int h = Integer.parseInt(height.getText().toString().trim());
+                        if (w < 320 || w > 3840 || h < 180 || h > 2160 || (w & 1) != 0 || (h & 1) != 0)
+                            throw new NumberFormatException();
+                        if (!has("resolution_custom")) ini.set("custom_prev_res", chosen(RESOLUTIONS));
+                        choose(RESOLUTIONS, "");
+                        ini.set("custom_width", String.valueOf(w));
+                        ini.set("custom_height", String.valueOf(h));
+                        put("resolution_custom", true);
+                        build();
+                    } catch (NumberFormatException e) {
+                        new android.app.AlertDialog.Builder(activity)
+                                .setMessage(tr("Invalid size. Use even numbers from 320×180 to 3840×2160.",
+                                        "尺寸无效。请输入 320×180 至 3840×2160 范围内的偶数。"))
+                                .setPositiveButton(tr("OK", "确定"), null).show();
+                    }
+                })
+                .setNeutralButton(tr("Use preset", "使用预设"), (d, which) -> {
+                    put("resolution_custom", false);
+                    String previous = ini.get("custom_prev_res");
+                    if (previous != null) choose(RESOLUTIONS, previous);
+                    ini.set("custom_prev_res", null);
+                    ini.set("custom_width", null);
+                    ini.set("custom_height", null);
+                    build();
+                })
+                .show();
     }
 
     // ---- Filters: the VHS and PS1 looks and the colour filter (nvn/picture_filter.cpp; live) ----
@@ -475,6 +550,14 @@ final class SettingsMenu {
                 new String[] {tr("720p (1280x720, the game's)", "720p（1280×720，游戏默认）"), "360p (640x360)", "540p (960x540)",
                         "900p (1600x900)", "1080p (1920x1080)"},
                 new String[] {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080"});
+        String customValue = has("resolution_custom")
+                ? ini.get("custom_width") + "×" + ini.get("custom_height")
+                : tr("Set manually  ›", "手动设置  ›");
+        row(tr("Custom resolution", "自定义分辨率"), customValue,
+                tr("Enter the exact width and height for the game's 3D render. The existing presets remain available. "
+                        + "Use even dimensions between 320×180 and 3840×2160. Takes effect on the next start.",
+                        "手动输入游戏 3D 渲染的宽度和高度。原有预设仍可使用。尺寸需为偶数，范围 320×180 至 3840×2160。下次启动生效。"),
+                v -> editCustomResolution(), false);
         exclusive(tr("Aspect ratio", "宽高比"),
                 tr("The shape of the picture on your screen. 16:9 is the game's own, with black bars on a screen of "
                         + "another shape. The forced shapes stretch the game's picture (at once). Fullscreen fit renders the "

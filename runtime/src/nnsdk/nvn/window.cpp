@@ -406,19 +406,29 @@ constexpr int kLevels = static_cast<int>(std::size(kRates));
 // La base elegida: el ratio sobre 960x540 y las líneas, para el log
 struct BaseResolution {
     float rate;
+    int width;
     int lines;
 };
 BaseResolution base_resolution() {
-    if (NVN_FLAG("resolution_720")) return {1.33334f, 720};
-    if (NVN_FLAG("resolution_648")) return {1.20001f, 648};
-    if (NVN_FLAG("resolution_576")) return {1.06668f, 576};
+    if (NVN_FLAG("resolution_custom")) {
+        const float width = nnsdk::ini::number("custom_width");
+        const float height = nnsdk::ini::number("custom_height");
+        if (std::isfinite(width) && std::isfinite(height) &&
+            width >= 320 && width <= 3840 && height >= 180 && height <= 2160 &&
+            std::floor(width) == width && std::floor(height) == height &&
+            (static_cast<int>(width) & 1) == 0 && (static_cast<int>(height) & 1) == 0)
+            return {height / 540.0f, static_cast<int>(width), static_cast<int>(height)};
+    }
+    if (NVN_FLAG("resolution_720")) return {1.33334f, 1280, 720};
+    if (NVN_FLAG("resolution_648")) return {1.20001f, 1152, 648};
+    if (NVN_FLAG("resolution_576")) return {1.06668f, 1024, 576};
     // Lower than the game's: for weak GPUs (the dynamic resolution still steps down from there, never under 0.2,
     // which the game uses while loading)
-    if (NVN_FLAG("resolution_480")) return {0.88890f, 480};
-    if (NVN_FLAG("resolution_432")) return {0.80001f, 432};
-    if (NVN_FLAG("resolution_360")) return {0.66668f, 360};
-    if (NVN_FLAG("resolution_240")) return {0.44445f, 240};
-    return {1.0f, 540};
+    if (NVN_FLAG("resolution_480")) return {0.88890f, 854, 480};
+    if (NVN_FLAG("resolution_432")) return {0.80001f, 768, 432};
+    if (NVN_FLAG("resolution_360")) return {0.66668f, 640, 360};
+    if (NVN_FLAG("resolution_240")) return {0.44445f, 427, 240};
+    return {1.0f, 960, 540};
 }
 
 struct DynamicResolution {
@@ -464,8 +474,8 @@ void dynamic_resolution(int64_t period_ns) {
     const BaseResolution base = base_resolution();
     static int base_logged = 0;
     if (base.lines != base_logged) {
-        NVN_LOG("resolución base: %dp (escena %dx%d)%s\n", base.lines, static_cast<int>(960 * base.rate),
-                static_cast<int>(540 * base.rate), NVN_FLAG("no_dynamic_resolution") ? ", fija" : ", la dinámica baja desde ahí");
+        NVN_LOG("resolución base: %dp (escena %dx%d)%s\n", base.lines, base.width,
+                base.lines, NVN_FLAG("no_dynamic_resolution") ? ", fija" : ", la dinámica baja desde ahí");
         base_logged = base.lines;
     }
     if (NVN_FLAG("no_dynamic_resolution")) {
