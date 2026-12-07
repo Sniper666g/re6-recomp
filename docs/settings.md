@@ -90,3 +90,5 @@ with adb); changing that setting in the menu moves it into the ini.
 | `no_af` | No anisotropic filtering: a little cheaper for a weak GPU, a little blurrier at a distance. |
 | `single_thread_pipelines` | Builds every pipeline on the renderer's own thread, with no background threads or warm-up (on by itself on a PowerVR GPU, whose shader compiler crashes building several at once). `parallel_pipelines` turns that off. |
 | `verbose_log` | Verbose log (line by line) plus a watchdog that prints the game's stack if it hangs. Slower: for debugging. |
+
+| `record_small_cores` | Experimental affinity hint for the deferred Vulkan command-recording helper. On a detected two-cluster 2+6 SoC with two fast cores and at least four efficiency cores, pins the helper to the efficiency-core cluster so the game's submit thread can use the fast cores. Enabled only by the G99 Max profile; may reduce recording throughput and must be benchmarked. |

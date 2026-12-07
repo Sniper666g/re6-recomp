@@ -325,7 +325,7 @@ final class SettingsMenu {
 
     private static final String[] LOW_END_EXTRA_FLAGS = {
             "no_shadows", "no_dynamic_shadows", "no_foliage_sway", "effects_lowest",
-            "no_af", "no_fsr", "async_present", "tight_barriers"
+            "no_af", "no_fsr", "async_present", "tight_barriers", "record_small_cores"
     };
 
     private void saveLowEndExtraFlags() {

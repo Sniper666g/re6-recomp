@@ -275,8 +275,22 @@ void replay_loop() {
         const bool no_small_cores = all_capacity_known && most_capacity > 0 && least_capacity != LONG_MAX &&
                                     least_capacity * 2 >= most_capacity;
         const cpu_set_t* mine = nullptr;
-        if (fast_count == 1 && second_count >= 2) mine = &second;
-        else if (fast_count >= 3 || (fast_count == 2 && no_small_cores)) mine = &fastest;
+        cpu_set_t slowest;
+        CPU_ZERO(&slowest);
+        if (NVN_FLAG("record_small_cores") && fast_count == 2 && second_count == 0 &&
+            all_capacity_known && least_capacity * 2 < most_capacity) {
+            // On a two-cluster 2+6 SoC (Helio G99), keep the Vulkan replay helper
+            // on the efficiency cores. NvnSubmit/game work can then use the A76 pair.
+            // This is opt-in: the slower cores may become the replay bottleneck on
+            // other devices, so only the G99 Max profile enables it.
+            for (int i = 0; i < n; i++)
+                if (capacity[i] == least_capacity) CPU_SET(i, &slowest);
+            if (CPU_COUNT(&slowest) >= 4) mine = &slowest;
+        }
+        if (!mine) {
+            if (fast_count == 1 && second_count >= 2) mine = &second;
+            else if (fast_count >= 3 || (fast_count == 2 && no_small_cores)) mine = &fastest;
+        }
         if (mine) sched_setaffinity(0, sizeof(*mine), mine);
     }
     prctl(PR_SET_TIMERSLACK, 10'000ul);  // (the naps: 100 us, not 100 to 150)
