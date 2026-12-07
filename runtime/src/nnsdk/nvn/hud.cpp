@@ -462,7 +462,7 @@ private:
             if (fill > 0) rect(20, 82, fill, 12, kGood);
         } else {
             const int result = g_warm_result.load(std::memory_order_relaxed);
-            const char* status = result == 1 ? "GOTOVO" : result == 2 ? "PARTIAL - LOW MEMORY" :
+            const char* status = result == 1 ? "GOTOVO" : result == 2 ? "PARTIAL - SOME LEFT" :
                                  result == 3 ? "CACHE NOT READY" : "CACHE EMPTY - PLAY TO LEARN";
             text((w - static_cast<int>(strlen(status)) * 12 + 2) / 2, 53, 2, status, result == 1 ? kGood : kDim);
         }
