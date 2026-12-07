@@ -196,6 +196,27 @@ final class Ru {
         put("Import Lossless.dll", "Импортировать Lossless.dll");
         put("Importing…", "Импорт…");
         put("Adding…", "Добавление…");
+
+        put("Log", "Журнал");
+        put("Detailed log", "Подробный журнал");
+        put("GPU breadcrumbs", "Метки GPU");
+        put("Profile one GPU frame", "Профилировать один кадр GPU");
+        put("Performance stats", "Статистика производительности");
+        put("Bug report", "Отчёт об ошибке");
+        put("Capture this frame", "Захватить текущий кадр");
+        put("Save the report", "Сохранить отчёт");
+        put("Shaders", "Шейдеры");
+        put("Driver workarounds", "Обходные решения для драйвера");
+        put("Driver environment", "Параметры окружения драйвера");
+        put("For testing drivers and sending logs. If the game looks right, leave all of this as it is.", "Для тестирования драйверов и отправки журналов. Если игра отображается правильно, оставьте параметры без изменений.");
+        put("Writes how long each pass of one frame takes to the log (\\"perfil GPU\\" lines). Use it where it's slow.", "Записывает в журнал время каждого этапа обработки одного кадра (строки «perfil GPU»). Используйте в месте, где игра тормозит.");
+        put("Every 10 seconds, where the port's CPU time goes (\\"perfil\\" lines in the log), without the rest of the detailed log. Turn it on, play a minute, and send the report.", "Каждые 10 секунд записывает распределение времени CPU по задачам (строки «perfil»), без подробного журнала. Включите, поиграйте минуту и отправьте отчёт.");
+        put("Capture button", "Кнопка захвата кадра");
+        put("Remove unused shader functions", "Удалять неиспользуемые функции шейдеров");
+        put("Integer vertex attributes", "Целочисленные атрибуты вершин");
+        put("Retry rejected pipelines", "Повторять сборку отклонённых конвейеров");
+        put("Mali: safe buffer reads", "Mali: безопасное чтение буферов");
+        put("Subgroups under 32", "Подгруппы меньше 32");
     }
     private static void put(String en, String ru) { TEXT.put(en, ru); }
     static String translate(String english) { return TEXT.getOrDefault(english, english); }
