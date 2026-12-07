@@ -544,15 +544,20 @@ public final class SetupActivity extends Activity {
             language.setPadding(dp(12), 0, dp(12), 0);
             language.setMinHeight(dp(48));
             language.setBackground(states(BRONZE, LIT, 1, 6));
-            language.setOnClickListener(v -> new AlertDialog.Builder(this)
+            language.setOnClickListener(v -> {
+                String currentLanguage = SettingsMenu.language(this);
+                int selectedLanguage = "ru".equals(currentLanguage) ? 2 : "zh-Hans".equals(currentLanguage) ? 1 : 0;
+                new AlertDialog.Builder(this)
                     .setTitle("Language / 语言")
-                    .setSingleChoiceItems(SettingsMenu.LANGUAGES, chinese ? 1 : 0, (dialog, choice) -> {
+                    .setSingleChoiceItems(SettingsMenu.LANGUAGES, selectedLanguage, (dialog, choice) -> {
                         dialog.dismiss();
-                        if (chinese == (choice == 1)) return;
-                        chinese = choice == 1;
-                        SettingsMenu.setChinese(this, chinese);
+                        String selected = choice == 1 ? "zh-Hans" : choice == 2 ? "ru" : "en";
+                        SettingsMenu.setLanguage(this, selected);
+                        chinese = "zh-Hans".equals(selected);
+                        russian = "ru".equals(selected);
                         redraw.run();
-                    }).show());
+                    }).show();
+            });
             heading.addView(language);
         }
         top.addView(heading);
