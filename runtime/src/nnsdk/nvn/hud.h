@@ -33,12 +33,16 @@ void generated_frame();
 // "shaders building" line).
 void shader_queued();
 void shader_done();
+// Startup pipeline warm-up: progress counts completed or skipped saved records.
+void warmup_begin(uint32_t total);
+void warmup_progress(uint32_t done);
+void warmup_end(bool complete, bool cache_ready = true);
 // Copia el HUD sobre la imagen del swapchain, que está en TRANSFER_DST_OPTIMAL (entre el blit y la barrera a
 // PRESENT_SRC). format es el del swapchain: solo se dibuja si es RGBA8 o BGRA8.
 struct Buffer;
 // Held by the submission slot until its fence completes.
 struct Uploads {
-    std::shared_ptr<Buffer> counter, panel;
+    std::shared_ptr<Buffer> counter, panel, loading;
 };
 void record(Uploads& uploads, VkCommandBuffer cmd, VkImage image, VkExtent2D extent, VkFormat format);
 
