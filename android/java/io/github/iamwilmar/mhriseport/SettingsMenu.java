@@ -308,7 +308,7 @@ final class SettingsMenu {
 
     // ---- Performance mode (low-end preset): one row that sets the resolution and the frame rate for a weak
     // phone, and puts them back as they were when it's turned off ----
-    static final String[] RESOLUTIONS = {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080"};
+    static final String[] RESOLUTIONS = {null, "resolution_240", "resolution_360", "resolution_540", "resolution_900", "resolution_1080"};
     // Caps under 60: Low-end mode lifts them to 60 (people turn it on for the frame rate; it never lowers it)
     static final java.util.Set<String> SLOW_CAPS = new java.util.HashSet<>(java.util.Arrays.asList("fps_20", "fps_25", "fps_30", "fps_40", "fps_45"));
     static final String[] FPS_CAPS = {null, "fps_20", "fps_25", "fps_30", "fps_40", "fps_45", "60fps", "fps_90", "fps_120", "fps_144"};
@@ -472,11 +472,12 @@ final class SettingsMenu {
                         + "and more work for the GPU.", "掌机模式下游戏以 1280×720 绘制，底座模式为 1920×1080。提高分辨率画面更清晰，GPU 负载也更高。"));
         exclusive(tr("Base resolution", "基础分辨率"),
                 tr("The resolution the game renders at in handheld mode, without turning on docked mode. 540p is for weak "
-                        + "phones, 360p for the weakest (menus and text get softer too). With Fullscreen fit it keeps the screen's shape (16:10: "
+                        + "phones, 360p for very weak phones, and 240p is an experimental last resort for GPU-bound scenes "
+                        + "(menus and text get very soft). With Fullscreen fit it keeps the screen's shape (16:10: "
                         + "1280x800, 1600x1000, 1920x1200). Takes effect on the next start.", "不开底座模式时游戏的渲染分辨率。540p 适合性能较弱的手机，360p 适合最弱的机器（菜单文字也会变模糊）。配合全屏适配会按屏幕比例调整（16:10 屏为 1280×800、1600×1000、1920×1200）。下次启动生效。"),
-                new String[] {tr("720p (1280x720, the game's)", "720p（1280×720，游戏默认）"), "360p (640x360)", "540p (960x540)",
+                new String[] {tr("720p (1280x720, the game's)", "720p（1280×720，游戏默认）"), "240p (427x240, extreme low)", "360p (640x360)", "540p (960x540)",
                         "900p (1600x900)", "1080p (1920x1080)"},
-                new String[] {null, "resolution_360", "resolution_540", "resolution_900", "resolution_1080"});
+                new String[] {null, "resolution_240", "resolution_360", "resolution_540", "resolution_900", "resolution_1080"});
         exclusive(tr("Aspect ratio", "宽高比"),
                 tr("The shape of the picture on your screen. 16:9 is the game's own, with black bars on a screen of "
                         + "another shape. The forced shapes stretch the game's picture (at once). Fullscreen fit renders the "
