@@ -325,7 +325,7 @@ final class SettingsMenu {
 
     private static final String[] LOW_END_EXTRA_FLAGS = {
             "no_shadows", "no_dynamic_shadows", "no_foliage_sway", "effects_lowest",
-            "no_af", "no_fsr", "async_present", "tight_barriers", "barrier_bits", "record_small_cores", "g99_dynres"
+            "no_af", "no_fsr", "async_present", "tight_barriers", "barrier_bits", "record_small_cores"
     };
 
     private void saveLowEndExtraFlags() {
@@ -393,7 +393,7 @@ final class SettingsMenu {
                         put("fast_textures", true);
                         if (v == 3) {
                             for (String key : LOW_END_EXTRA_FLAGS) put(key, true);
-                            // On a 2+6 G99, let Android schedule the Vulkan replay worker; pinning it to A55 can bottleneck crowded scenes.
+                            // Let Android schedule the Vulkan replay worker; pinning it to A55 can bottleneck crowded G99 scenes.
                             put("record_small_cores", false);
                         }
                     }
@@ -2419,7 +2419,7 @@ final class SettingsMenu {
 
     // Every switch the menu has ever written as its own file, so Restore default settings clears old folders too.
     private static final String[] SWITCHES = {
-        "60fps", "adreno_turbo", "fast_textures", "cutout", "system_bars", "cool_down", "no_hud_heat", "no_tight_barriers", "tight_barriers", "barrier_bits", "g99_dynres", "int_attribs", "gpu_unswizzle", "async_present", "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4", "fg_target_60", "fg_target_90", "fg_target_120", "dynamic_state", "vertex_input_state",
+        "60fps", "adreno_turbo", "fast_textures", "cutout", "system_bars", "cool_down", "no_hud_heat", "no_tight_barriers", "tight_barriers", "barrier_bits", "int_attribs", "gpu_unswizzle", "async_present", "pipeline_threads_1", "pipeline_threads_3", "pipeline_threads_4", "fg_target_60", "fg_target_90", "fg_target_120", "dynamic_state", "vertex_input_state",
         "no_dynamic_state", "astc_cache_in_data_folder", "bc_astc", "aspect_16_10", "aspect_21_9", "aspect_4_3", "aspect_stretch", "aspect_fit", "bindless_arrays", "breadcrumbs",
         "capture_button", "count_check", "depth_gequal", "dock_mode", "effects_lower", "effects_lowest", "fast_depth", "fps_20", "fps_25", "fps_40",
         "fps_45", "fps_30", "fps_90", "fps_120", "fps_144", "ps1_filter", "ps1_scanlines", "vhs_filter", "gpu_occlusion", "hud_battery", "hud_cpu", "hud_frametime", "hud_gpu", "hud_ram", "hud_shaders", "no_hud_battery", "no_hud_cpu",
