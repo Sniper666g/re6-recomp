@@ -10,6 +10,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <climits>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -262,13 +263,17 @@ void replay_loop() {
         const int fast_count = CPU_COUNT(&fastest);
         const int second_count = CPU_COUNT(&second);
         long least_capacity = LONG_MAX, most_capacity = 0;
+        bool all_capacity_known = n > 0;
         for (long value : capacity) {
-            if (value <= 0) continue;
+            if (value <= 0) {
+                all_capacity_known = false;
+                continue;
+            }
             least_capacity = std::min(least_capacity, value);
             most_capacity = std::max(most_capacity, value);
         }
-        const bool no_small_cores = most_capacity > 0 && least_capacity != LONG_MAX &&
-                                   least_capacity * 2 >= most_capacity;
+        const bool no_small_cores = all_capacity_known && most_capacity > 0 && least_capacity != LONG_MAX &&
+                                    least_capacity * 2 >= most_capacity;
         const cpu_set_t* mine = nullptr;
         if (fast_count == 1 && second_count >= 2) mine = &second;
         else if (fast_count >= 3 || (fast_count == 2 && no_small_cores)) mine = &fastest;
