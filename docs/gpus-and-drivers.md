@@ -89,6 +89,33 @@ Turnip was still being brought up on the A8xx while this was written, and builds
     With them on, ARM's driver stalls the GPU: tested again after the warp barriers fix on a Dimensity 720 (r32p1), a
     bloom pass took seconds per frame. They stay off there.
 
+### Mali-G57 / Helio G99: experimental custom drivers
+
+The importer and native loader accept Android Vulkan driver ZIPs with `meta.json` and a shared
+library. PanVK can therefore be tested without replacing the phone's system driver or requiring
+root. The app keeps the selected driver inside its private files directory and falls back to the
+system driver if the custom library fails to load or never reaches a successful draw.
+
+Two research candidates (neither is proven faster for RE6):
+
+- **PanVK r10 (Mesa 27.0.0-devel):** supports Mali-G57 and Android 12+ 64-bit. Its release notes
+  report testing on G99 devices (Galaxy A15 and Tab A11 in the r9 device matrix). The r10 package
+  SHA-256 is `7e97db4d79d81ec9461d1e0676b62a865561cb56e21c151693aa25ffbe749f1c`.
+  [Release and ZIP](https://github.com/JimVulkan/mali-panvk/releases/tag/v1.6.0).
+- **FourFectVK G57 Test 9:** specifically targets Mali-G57 MC2 / Helio G99 and includes compiler
+  and shader-cache experiments. Its maintainer reports no repeatable gameplay FPS gain yet; its
+  primary test device is an Infinix Note 40 4G on Android 16, so Android 14 compatibility on other
+  Infinix models is unverified. SHA-256:
+  `492816fb6872c1ce6916017d9c2793c8bfcc67d71cb23926b2813ad40dd81755`.
+  [Release and ZIP](https://github.com/Noysz/panvk-g99-jm/releases/tag/fourfectvk-g57-v0.1.0-test9).
+
+Test one driver at a time against the system driver with the same game build, save, scene,
+resolution and thermal starting point. Confirm the log identifies PanVK and that the custom driver
+actually loaded; a successful import alone does not prove it is active. Compare frame times and
+1% lows over several minutes after shader warm-up. Keep the system driver as the fallback. PanVK
+is experimental and may be slower or show rendering errors; do not treat Vulkan version numbers
+or synthetic test counts as proof of better game performance.
+
 ## Old drivers (Vulkan 1.1)
 
 ARM's r32 driver on a Dimensity 720 (Mali-G57) lacks `VK_KHR_draw_indirect_count`, `extended_dynamic_state`,

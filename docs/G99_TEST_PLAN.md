@@ -33,3 +33,15 @@ Send the exact settings, scene, FPS and 1% low, temperature after the run, and t
 ## Build artifact
 
 The GitHub Actions workflow uploads the test APK as the `re6port` artifact after a successful build. Download it from the workflow run's Artifacts section.
+
+
+## Optional Mali-G57 custom-driver comparison
+
+Only after recording a system-driver baseline, compare custom drivers one at a time:
+
+1. Download PanVK r10 from [JimVulkan/mali-panvk v1.6.0](https://github.com/JimVulkan/mali-panvk/releases/tag/v1.6.0) and import its ZIP through Settings → System → GPU driver → Add a driver.
+2. Select it, restart the game, and confirm `log.txt` reports the custom PanVK library. If the driver fails to load or draw, the app should return to the system driver.
+3. Repeat the exact baseline scene and settings for 2–3 minutes after shaders warm up. Compare average frame time, 1% low, GPU time, temperature and visual correctness.
+4. Only then optionally repeat with [FourFectVK G57 Test 9](https://github.com/Noysz/panvk-g99-jm/releases/tag/fourfectvk-g57-v0.1.0-test9). It is G99-focused but experimental; its release notes do not establish a repeatable gameplay FPS gain and its primary device is Android 16.
+
+Do not install either as a system-wide replacement. Keep the system driver selected if PanVK is slower, unstable or visually incorrect.

@@ -97,9 +97,9 @@ public final class DriverActivity extends Activity {
 
     private void build() {
         list.removeAllViews();
-        note("Adreno GPUs (Snapdragon) only, at your own risk. Add a driver .zip (meta.json and the .so library, like the "
-                        + "Turnip ones for AdrenoTools) and pick it. It takes effect the next time the game starts; if the game "
-                        + "can't draw with it, it goes back to the system's by itself.");
+        note("Compatible Android Vulkan drivers only. Turnip is for Adreno; PanVK builds for Mali are experimental and "
+                        + "must match your GPU. Add the driver's .zip (meta.json and .so library) and select it. It takes "
+                        + "effect next start; if it cannot draw, the game falls back to the system driver.");
         status = text("", 14, CREAM, false);
         status.setPadding(dp(4), dp(6), dp(4), 0);
         status.setVisibility(View.GONE);

@@ -712,9 +712,10 @@ final class SettingsMenu {
         String failed = Drivers.takeFailure(activity);
         if (failed != null) note(tr("The last driver didn't work (", "上次选择的驱动加载失败（") + failed + tr("): the system's is in use.", "），当前使用系统驱动。"));
         header(tr("Driver", "驱动"));
-        note(tr("The phone's own driver, or one you add from a .zip (meta.json and the .so, as for AdrenoTools: Turnip and "
-                + "the like). Adreno (Snapdragon) only, at your own risk. A change takes effect the next time the game "
-                + "starts; if the game can't draw with the new one, it goes back to the system's by itself.", "使用系统驱动，或从包含 meta.json 和 .so 文件的 AdrenoTools 驱动压缩包导入 Turnip 等驱动。自定义驱动仅支持 Adreno。下次启动生效；若无法绘制，将恢复系统驱动。"));
+        note(tr("Use the phone's system driver, or import a compatible Android Vulkan driver from a .zip (meta.json and "
+                + "the .so library). Turnip is for Adreno; PanVK for Mali is experimental and must match your GPU. "
+                + "Changes take effect next start; if the driver cannot draw, the game falls back to the system driver.",
+                "使用手机系统驱动，或从包含 meta.json 和 .so 文件的压缩包导入兼容的 Android Vulkan 驱动。Turnip 用于 Adreno；Mali 的 PanVK 仍属实验版本，必须匹配 GPU。下次启动生效；若无法正常绘制，将恢复系统驱动。"));
         List<Drivers.Driver> drivers = Drivers.list(activity);
         String chosen = Drivers.chosen(activity);
         String[] names = new String[drivers.size() + 1];
