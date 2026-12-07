@@ -1314,7 +1314,7 @@ private:
     uint32_t samples_query_index_ = 0;
     std::mutex sample_reports_mutex_;
     uint64_t samples_passed_total_ = 0;
-    std::unordered_map<uint64_t, uint64_t> sample_reports_known_;
+    std::unordered_set<uint64_t> sample_reports_pending_;
     uint64_t watch_addr_ = 0;
     bool full_trace_ = false;  // DEPURACIÓN: la traza pedida vuelca también los render targets
     struct PrepassArgs {
@@ -3551,7 +3551,7 @@ void Executor::write_sample_counters(InFlight& f) {
         {
             std::lock_guard lock(sample_reports_mutex_);
             samples_passed_total_ = 0;
-            sample_reports_known_.clear();
+            sample_reports_pending_.clear();
         }
         gpu_occlusion_.store(false, std::memory_order_relaxed);
         f.sample_query_events.clear();
@@ -3584,7 +3584,7 @@ void Executor::write_sample_counters(InFlight& f) {
             asm volatile("mrs %0, cntvct_el0" : "=r"(report[1]));
             if (event.address) {
                 memcpy(reinterpret_cast<void*>(event.address), report, sizeof report);
-                sample_reports_known_[event.address] = samples_passed_total_;
+                sample_reports_pending_.erase(event.address);
             }
         }
     }
@@ -4070,9 +4070,9 @@ void Executor::apply(const Command& c) {
                     targets_changed_ = true;
                 }
             } else if constexpr (std::is_same_v<T, cmd::ClearColor>) {
-                clear_color(v);
+                if (st_.render_enabled) clear_color(v);  // conditional NVN rendering also gates attachment clears
             } else if constexpr (std::is_same_v<T, cmd::ClearDepthStencil>) {
-                clear_depth_stencil(v);
+                if (st_.render_enabled) clear_depth_stencil(v);
             } else if constexpr (std::is_same_v<T, cmd::Viewport>) {
                 if (v.index == 0) st_.viewport = {v.x, v.y, v.w, v.h, st_.viewport.minDepth, st_.viewport.maxDepth};
             } else if constexpr (std::is_same_v<T, cmd::Scissor>) {
@@ -4195,11 +4195,16 @@ void Executor::apply(const Command& c) {
                     enable = v.mode == 2;
                 } else if (v.mode >= 0 && gpu_occlusion_.load(std::memory_order_relaxed) && v.counters) {
                     std::lock_guard lock(sample_reports_mutex_);
-                    const auto a = sample_reports_known_.find(v.counters);
-                    const auto b = sample_reports_known_.find(v.counters + 16);
-                    if (a != sample_reports_known_.end() && b != sample_reports_known_.end())
-                        enable = v.mode == 0 ? a->second == b->second : a->second != b->second;
-                    // Unknown or in-flight reports conservatively draw, never cull on stale/uninitialized data.
+                    const bool pending = sample_reports_pending_.count(v.counters) ||
+                                         sample_reports_pending_.count(v.counters + 16);
+                    if (!pending) {
+                        uint64_t a = 0, b = 0;
+                        memcpy(&a, reinterpret_cast<const void*>(v.counters), sizeof a);
+                        memcpy(&b, reinterpret_cast<const void*>(v.counters + 16), sizeof b);
+                        enable = v.mode == 0 ? a == b : a != b;
+                    }
+                    // CPU-written values and completed reports are read from guest memory. In-flight GPU reports
+                    // are unknown, so draw conservatively until their fence has completed.
                 }
                 if (frame_ == trace_frame_ && v.mode >= 0 && !watch_addr_) watch_addr_ = v.counters;
                 if (frame_ == trace_frame_ && v.mode >= 0) {
@@ -4209,6 +4214,7 @@ void Executor::apply(const Command& c) {
                     NVN_LOG("F render enable %d\n", enable);
                 }
                 st_.render_enabled = enable;
+
             } else if constexpr (std::is_same_v<T, cmd::ClearBuffer>) {
                 // Como CopyBuffer: memoria del juego, se rellena al ejecutar. Si el rango vive entero en un overlay,
                 // el relleno va también a él (patch_overlay); si no, los overlays que lo tocan dejan de valer.
@@ -4339,11 +4345,19 @@ void Executor::apply(const Command& c) {
                 nvn_barrier(v.bits);
             } else if constexpr (std::is_same_v<T, cmd::ReportCounter>) {
                 InFlight& slot = inflight_[cur_];
+                if (gpu_occlusion_.load(std::memory_order_relaxed) && v.type == kCounterTimestamp && v.address) {
+                    const uint64_t zero = 0;  // NVN timestamp reports put time in word 1; word 0 is always zero.
+                    memcpy(reinterpret_cast<void*>(v.address), &zero, sizeof zero);
+                }
                 if (v.type == kCounterSamplesPassed && gpu_occlusion_.load(std::memory_order_relaxed)) {
                     // Drain deferred draws before ending the query. Vulkan queries begin/end outside render passes.
                     vk_defer::finish();
                     end_render_pass();
                     end_samples_query();
+                    if (v.address) {
+                        std::lock_guard lock(sample_reports_mutex_);
+                        sample_reports_pending_.insert(v.address);
+                    }
                     slot.sample_query_events.push_back({false, slot.sample_query_count, v.address});
                     begin_samples_query();
                     vk_defer::start(cmd_);
