@@ -75,21 +75,24 @@ final class SettingsMenu {
     static final String PREFS = "menu", SCALE_KEY = "escala";
     static final int SCALE_DEFAULT = 80;
     private static final String LANGUAGE_KEY = "language";
-    static final String[] LANGUAGES = {"English", "简体中文"};
+    static final String[] LANGUAGES = {"English", "简体中文", "Русский"};
 
-    static boolean usesChinese(android.content.Context context) {
-        return "zh-Hans".equals(context.getSharedPreferences(PREFS, 0).getString(LANGUAGE_KEY, "en"));
+    static String language(android.content.Context context) {
+        return context.getSharedPreferences(PREFS, 0).getString(LANGUAGE_KEY, "en");
     }
 
-    static void setChinese(android.content.Context context, boolean chinese) {
-        context.getSharedPreferences(PREFS, 0).edit().putString(LANGUAGE_KEY, chinese ? "zh-Hans" : "en").apply();
+    static boolean usesChinese(android.content.Context context) { return "zh-Hans".equals(language(context)); }
+    static boolean usesRussian(android.content.Context context) { return "ru".equals(language(context)); }
+    static void setLanguage(android.content.Context context, String language) {
+        context.getSharedPreferences(PREFS, 0).edit().putString(LANGUAGE_KEY, language).apply();
     }
 
     private final boolean chinese;
+    private final boolean russian;
     private final String[] mapNames;
 
     private String tr(String english, String simplifiedChinese) {
-        return chinese ? simplifiedChinese : english;
+        return russian ? Ru.translate(english) : chinese ? simplifiedChinese : english;
     }
 
     SettingsMenu(GameActivity activity, Controls cfg) {
@@ -97,6 +100,7 @@ final class SettingsMenu {
         this.activity = activity;
         this.cfg = cfg;
         chinese = usesChinese(activity);
+        russian = usesRussian(activity);
         mapNames = mappingNames();
         this.scale = sizeFactor(activity);
         dialog = new Dialog(activity);
@@ -271,10 +275,10 @@ final class SettingsMenu {
                     new SettingsMenu(activity, cfg).show();
                 }), false);
         String language = tr("Menu language", "菜单语言");
-        int selected = chinese ? 1 : 0;
+        int selected = chinese ? 1 : russian ? 2 : 0;
         row(language, LANGUAGES[selected] + "  ▾", tr("Language for setup and settings.", "首次设置和齿轮菜单使用的语言。"),
                 step -> dropDown(language, LANGUAGES, selected, i -> {
-                    setChinese(activity, i == 1);
+                    setLanguage(activity, i == 0 ? "en" : i == 1 ? "zh-Hans" : "ru");
                     dialog.dismiss();
                     new SettingsMenu(activity, cfg).show();
                 }), false);
