@@ -56,6 +56,8 @@ final class Ru {
         put("Off", "Выкл.");
         put("On", "Вкл.");
         put("Toaster", "Минимум");
+        put("G99 Max", "G99 — максимум FPS");
+        put("For weak phones, in one step, for a higher frame rate: it lowers the resolution and never the frame rate (a limit under 60 goes up to 60; a higher one stays). On: 540p. Toaster: 360p. G99 Max: 360p with shadows, moving shadows, foliage sway, transparent effects, anisotropic filtering and FSR disabled; asynchronous presentation and skipping empty barriers enabled. Adaptive resolution stays on. This trades image quality for speed. Off restores your previous settings. The resolution takes effect on the next start; the other changes apply live.", "Для слабых телефонов: режимы 540p и 360p. G99 Max использует 360p, отключает тени, динамические тени, движение листвы, прозрачные эффекты, анизотропную фильтрацию и FSR; включает асинхронное отображение и пропуск пустых GPU-барьеров. Динамическое разрешение остаётся включённым. Это снижает качество изображения ради скорости. Выключение восстанавливает прежние настройки. Разрешение применится после перезапуска, остальные параметры — сразу.");
         put("VHS filter", "Фильтр VHS");
         put("VHS look", "Эффект VHS");
         put("PS1 filter", "Фильтр PS1");

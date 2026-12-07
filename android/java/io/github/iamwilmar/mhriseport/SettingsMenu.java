@@ -323,11 +323,34 @@ final class SettingsMenu {
         for (int i = 1; i < files.length; i++) put(files[i], files[i].equals(name));
     }
 
+    private static final String[] LOW_END_EXTRA_FLAGS = {
+            "no_shadows", "no_dynamic_shadows", "no_foliage_sway", "effects_lowest",
+            "no_af", "no_fsr", "async_present", "tight_barriers"
+    };
+
+    private void saveLowEndExtraFlags() {
+        for (String key : LOW_END_EXTRA_FLAGS) {
+            String backup = "low_end_prev_" + key;
+            if (ini.get(backup) == null) ini.set(backup, has(key) ? "1" : "0");
+        }
+    }
+
+    private void restoreLowEndExtraFlags() {
+        for (String key : LOW_END_EXTRA_FLAGS) {
+            String backup = "low_end_prev_" + key;
+            String value = ini.get(backup);
+            if (value != null) {
+                put(key, "1".equals(value));
+                ini.set(backup, null);
+            }
+        }
+    }
+
     private int lowEnd() {
         String v = ini.get("low_end");
         if (v == null) return 0;
         try {
-            return Math.max(0, Math.min(2, Integer.parseInt(v.trim())));
+            return Math.max(0, Math.min(3, Integer.parseInt(v.trim())));
         } catch (NumberFormatException e) {
             return 0;
         }
@@ -337,28 +360,40 @@ final class SettingsMenu {
         header(tr("Performance mode", "性能模式"));
         choice(tr("Low-end mode", "低性能模式"),
                 tr("For weak phones, in one step, for a higher frame rate: it lowers the resolution and never the frame "
-                        + "rate (a limit under 60 goes up to 60; a higher one stays). On: 540p. Toaster: 360p, for the "
-                        + "weakest ones. Both check textures less often too. Off puts back the resolution and frame rate you "
-                        + "had. The resolution takes effect on the next start, the frame rate at once.",
-                        "为性能较弱的手机一键提升帧率：只降低分辨率，不会降低帧率（帧率上限低于 60 的会提到 60，高于 60 的保持不变）。开：540p。极低：360p，适合最弱的机器。两者都会降低纹理检查频率。关闭后恢复之前的分辨率和帧率。分辨率下次启动生效，帧率立即生效。"),
-                new String[] {tr("Off", "关"), tr("On", "开"), tr("Toaster", "极低")}, this::lowEnd, v -> {
+                        + "rate (a limit under 60 goes up to 60; a higher one stays). On: 540p. Toaster: 360p. G99 Max: "
+                        + "360p with shadows, moving shadows, foliage sway, transparent effects, anisotropic filtering and "
+                        + "FSR disabled; asynchronous presentation and skipping empty barriers enabled. Adaptive resolution "
+                        + "stays on. This trades image quality for speed. Off restores your previous settings. The resolution "
+                        + "takes effect on the next start; the other changes apply live.",
+                        "为性能较弱的手机一键提升帧率。开启：540p；极低：360p；G99 Max：360p，并关闭阴影、动态阴影、植被摆动、透明特效、各向异性过滤和 FSR，同时开启异步呈现与跳过空 GPU 屏障。保留动态分辨率，以画质换取速度。关闭后恢复之前的设置。分辨率需重启游戏生效，其余设置立即生效。"),
+                new String[] {tr("Off", "关"), tr("On", "开"), tr("Toaster", "极低"), tr("G99 Max", "G99 极限性能")},
+                this::lowEnd, v -> {
                     int was = lowEnd();
                     if (v == was) return;
                     if (was == 0) {
                         ini.set("low_end_prev_res", chosen(RESOLUTIONS));
                         ini.set("low_end_prev_fps", chosen(FPS_CAPS));
                         ini.set("low_end_prev_fast", has("fast_textures") ? "1" : "0");
+                        saveLowEndExtraFlags();
+                    } else if (v == 3 && was != 3) {
+                        saveLowEndExtraFlags();
                     }
                     ini.set("low_end", v == 0 ? null : String.valueOf(v));
                     if (v == 0) {
-                        String r = ini.get("low_end_prev_res"), f = ini.get("low_end_prev_fps");
-                        choose(RESOLUTIONS, r == null ? "" : r);
-                        choose(FPS_CAPS, f == null ? "" : f);
+                        String previousResolution = ini.get("low_end_prev_res");
+                        String previousFps = ini.get("low_end_prev_fps");
+                        choose(RESOLUTIONS, previousResolution == null ? "" : previousResolution);
+                        choose(FPS_CAPS, previousFps == null ? "" : previousFps);
                         put("fast_textures", "1".equals(ini.get("low_end_prev_fast")));
+                        restoreLowEndExtraFlags();
                     } else {
-                        choose(RESOLUTIONS, v == 2 ? "resolution_360" : "resolution_540");
+                        if (was == 3 && v != 3) restoreLowEndExtraFlags();
+                        choose(RESOLUTIONS, v >= 2 ? "resolution_360" : "resolution_540");
                         if (SLOW_CAPS.contains(chosen(FPS_CAPS))) choose(FPS_CAPS, "60fps");
                         put("fast_textures", true);
+                        if (v == 3) {
+                            for (String key : LOW_END_EXTRA_FLAGS) put(key, true);
+                        }
                     }
                     build();  // (the resolution and frame rate rows below show the new values)
                 });
