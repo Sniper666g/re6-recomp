@@ -350,7 +350,7 @@ void apply_re6_display(const NnsdkHost& host) {
         fit(1920, 1080, aspect, &dw, &dh);
         fit(bw, bh, aspect, &hw, &hh);
     }
-    if (!fit_screen && bw == 1280) {
+    if (!fit_screen && bw == 1280 && bh == 720) {
         printf("[re6] the game's own sizes: 1920x1080 docked, 1280x720 handheld\n");
         return;
     }
