@@ -12127,6 +12127,8 @@ void Executor::warm_up() {
     setpriority(PRIO_PROCESS, static_cast<id_t>(gettid()), 10);  // este hilo, por debajo de los del juego
     const auto start = std::chrono::steady_clock::now();
     std::vector<PipelineRecord> records = load_pipeline_records();
+    if (NVN_FLAG("no_warmup")) return;
+    hud::warmup_begin(static_cast<uint32_t>(std::min<size_t>(records.size(), UINT32_MAX)));
     std::vector<uint8_t> initial = driver_cache_.take_warm_data();
     // The last session's first (pipelines_recent.bin), each group in its usual order. Only the first kWarmMax get made,
     // and in first-seen order that's the title screen and the village: loading a save mid-game found its area cold.
@@ -12137,9 +12139,13 @@ void Executor::warm_up() {
         });
         NVN_LOG("warm-up: %zu of the last session's %zu go first\n", static_cast<size_t>(mid - records.begin()), recent.size());
     }
-    if (NVN_FLAG("no_warmup") || records.empty()) return;
+    if (records.empty()) {
+        hud::warmup_end(false);
+        return;
+    }
     if (!shader_cache_ready(60000)) {
         NVN_LOG("precalentado: sin la caché de SPIR-V, no se crea nada\n");
+        hud::warmup_end(false, false);
         return;
     }
     const VkDevice device = vk()->device;
@@ -12186,14 +12192,19 @@ void Executor::warm_up() {
         }
         return &r;
     };
-    size_t created = 0, missing = 0, taken = 0, failed = 0, slow = 0, done = 0;
+    size_t created = 0, missing = 0, taken = 0, failed = 0, slow = 0, done = 0, progress = 0;
     double slow_ms = 0;
     bool low_memory = false;
     std::deque<PipelineFuture> in_flight;
+    auto advance_progress = [&] {
+        ++progress;
+        hud::warmup_progress(static_cast<uint32_t>(std::min<size_t>(progress, UINT32_MAX)));
+    };
     auto finish_oldest = [&] {
         const auto& result = in_flight.front().get();
         if (result.status == VK_SUCCESS) ++created;
         else ++failed;
+        advance_progress();
         const double ms = result.driver_ns / 1e6;
         if (ms > 5) { ++slow; slow_ms += ms; }
         in_flight.pop_front();
@@ -12233,6 +12244,7 @@ void Executor::warm_up() {
                                   : modules[static_cast<int>(Stage::Vertex)] != VK_NULL_HANDLE);
         if (!ok) {
             missing++;
+            advance_progress();
             continue;
         }
         if (rec.kind == 0) apply_fragment_exports(rec.key, shaders[static_cast<int>(Stage::Fragment)]);
@@ -12244,12 +12256,12 @@ void Executor::warm_up() {
             for (int k = 0; k < 8; ++k) colors[k] = static_cast<VkFormat>(rec.key.pass_colors[k]);
             rp = render_pass(colors, rec.key.color_count, static_cast<VkFormat>(rec.key.pass_depth),
                              static_cast<VkSampleCountFlagBits>(rec.key.samples));
-            if (!rp) { ++failed; continue; }
+            if (!rp) { ++failed; advance_progress(); continue; }
         }
         const auto* vs = shaders[static_cast<int>(Stage::Vertex)];
         const uint64_t inputs = vs ? vs->input_generics : 0;
         std::lock_guard lock(warm_mutex_);
-        if (warm_done_.count(h) || warm_builds_.count(h)) { ++taken; continue; }
+        if (warm_done_.count(h) || warm_builds_.count(h)) { ++taken; advance_progress(); continue; }
         // Include startup warm-up jobs in the existing HUD counter, so players can wait
         // for the known pipelines to finish before entering a demanding area.
         hud::shader_queued();
@@ -12276,6 +12288,7 @@ void Executor::warm_up() {
         driver_cache_.merge(cache, slow);
         vkDestroyPipelineCache(device, cache, nullptr);
     }
+    hud::warmup_end(progress >= records.size());
     NVN_LOG("precalentado: %zu pipelines creadas de %zu apuntadas en %.1f s (%zu compiladas por el driver, %.0f ms), "
             "%zu sin su SPIR-V en la caché, %zu ya las tenía el ejecutor, %zu fallidas%s\n",
             created, records.size(),
