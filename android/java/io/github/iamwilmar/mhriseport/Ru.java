@@ -176,6 +176,26 @@ final class Ru {
         put("Start game", "Запустить игру");
         put("Game folder", "Папка игры");
         put("Data folder", "Папка данных");
+
+        put("SETTINGS", "НАСТРОЙКИ");
+        put("  ◆  GPU driver", "  ◆  Драйвер GPU");
+        put("Adreno GPUs (Snapdragon) only, at your own risk. Add a driver .zip (meta.json and the .so library, like the Turnip ones for AdrenoTools) and pick it. It takes effect the next time the game starts; if the game can't draw with it, it goes back to the system's by itself.", "Только для GPU Adreno (Snapdragon), используйте на свой риск. Добавьте ZIP-архив драйвера (meta.json и библиотека .so, например Turnip для AdrenoTools) и выберите его. Изменение вступит в силу после перезапуска игры. Если игра не сможет работать с драйвером, автоматически вернётся системный.");
+        put("Drivers", "Драйверы");
+        put("The one that came with the phone", "Драйвер, установленный производителем телефона");
+        put("The game keeps the driver it started with. Close it and open the app again to use the new one.", "Игра продолжает использовать драйвер, с которым была запущена. Закройте игру и откройте приложение снова, чтобы применить новый драйвер.");
+        put("Remove", "Удалить");
+        put("Frame generation", "Генерация кадров");
+        put("Shows about twice the game's fps (30 → 60) by making a picture between each two of the game's. With your own Lossless.dll (from Lossless Scaling, Steam, Windows: in the program's folder; not included with the app) it uses Lossless Scaling's frame generation; without it, or where that can't run, the port's own. Takes effect the next time the game starts.", "Повышает отображаемую частоту примерно вдвое (30 → 60 FPS), создавая промежуточный кадр между игровыми. При наличии вашей Lossless.dll используется генерация Lossless Scaling; иначе — встроенная. Вступает в силу после перезапуска игры.");
+        put("built-in", "встроенная");
+        put("Generator", "Генератор");
+        put("Quality Preset", "Качество");
+        put("Light", "Лёгкий");
+        put("Balanced", "Сбалансированный");
+        put("Sharp", "Чёткий");
+        put("Replace Lossless.dll", "Заменить Lossless.dll");
+        put("Import Lossless.dll", "Импортировать Lossless.dll");
+        put("Importing…", "Импорт…");
+        put("Adding…", "Добавление…");
     }
     private static void put(String en, String ru) { TEXT.put(en, ru); }
     static String translate(String english) { return TEXT.getOrDefault(english, english); }
