@@ -67,9 +67,9 @@ public final class DriverActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(18), dp(10), dp(10), dp(10));
-        TextView title = text("SETTINGS", 22, GOLD, true);
+        TextView title = text(tr("SETTINGS"), 22, GOLD, true);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        TextView sub = text("  ◆  GPU driver", 17, CREAM, false);
+        TextView sub = text(tr("  ◆  GPU driver"), 17, CREAM, false);
         TextView close = text("✕", 22, CREAM, false);
         close.setPadding(dp(14), dp(4), dp(14), dp(4));
         close.setBackground(plate(ROW, 1, 2));
@@ -147,8 +147,8 @@ public final class DriverActivity extends Activity {
         r.addView(mark, new LinearLayout.LayoutParams(dp(26), ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(text(name, 16, on ? GOLD : CREAM, on));
-        if (detail != null && !detail.isEmpty()) words.addView(text(detail, 13, DIM, false));
+        words.addView(text(tr(name), 16, on ? GOLD : CREAM, on));
+        if (detail != null && !detail.isEmpty()) words.addView(text(tr(detail), 13, DIM, false));
         r.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         if (remove != null) {
             TextView x = button("Remove", false);
@@ -171,8 +171,8 @@ public final class DriverActivity extends Activity {
         r.setBackground(plate(ROW, 1, 2));
         LinearLayout words = new LinearLayout(this);
         words.setOrientation(LinearLayout.VERTICAL);
-        words.addView(text(name, 16, CREAM, false));
-        if (detail != null && !detail.isEmpty()) words.addView(text(detail, 13, DIM, false));
+        words.addView(text(tr(name), 16, CREAM, false));
+        if (detail != null && !detail.isEmpty()) words.addView(text(tr(detail), 13, DIM, false));
         r.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView v = text(value + "  ▾", 16, GOLD, true);
         v.setPadding(dp(10), 0, dp(10), 0);
@@ -204,7 +204,7 @@ public final class DriverActivity extends Activity {
         for (int i = 0; i < options.length; i++) {
             final int k = i;
             final boolean on = i == current;
-            TextView o = text((on ? "◆  " : "") + options[i], 16, on ? GOLD : CREAM, on);
+            TextView o = text((on ? "◆  " : "") + tr(options[i]), 16, on ? GOLD : CREAM, on);
             o.setPadding(dp(14), dp(12), dp(14), dp(12));
             o.setBackground(plate(on ? 0xFF1A3352 : ROW, on ? 2 : 1, 2));
             o.setOnClickListener(v -> {
@@ -226,8 +226,10 @@ public final class DriverActivity extends Activity {
         d.show();
     }
 
+    private String tr(String s) { return SettingsMenu.usesRussian(this) ? Ru.translate(s) : s; }
+
     private void say(String s, boolean bad) {
-        status.setText(s);
+        status.setText(tr(s));
         status.setTextColor(bad ? 0xFFE07060 : CREAM);
         status.setVisibility(View.VISIBLE);
     }
@@ -429,7 +431,7 @@ public final class DriverActivity extends Activity {
     // ---- piezas (las del menú de ajustes) -------------------------------------------------------------------------------
 
     private void header(String title) {
-        TextView t = text(title, 18, GOLD, true);
+        TextView t = text(tr(title), 18, GOLD, true);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setPadding(dp(4), dp(16), 0, dp(4));
         list.addView(t);
@@ -437,13 +439,13 @@ public final class DriverActivity extends Activity {
     }
 
     private void note(String s) {
-        TextView t = text(s, 13, DIM, false);
+        TextView t = text(tr(s), 13, DIM, false);
         t.setPadding(dp(4), dp(8), dp(4), dp(2));
         list.addView(t);
     }
 
     private TextView button(String s, boolean main) {
-        TextView b = text(s, 16, main ? SettingsMenu.INK : CREAM, true);
+        TextView b = text(tr(s), 16, main ? SettingsMenu.INK : CREAM, true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(plate(main ? GOLD : 0xFF1A3352, 1, 4));
         return b;
