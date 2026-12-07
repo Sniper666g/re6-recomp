@@ -39,3 +39,7 @@ The GitHub Actions workflow uploads the test APK as the `re6port` artifact after
 - G99 Max no longer pins the Vulkan replay helper to the A55 cluster. The long-lived `NvnRecord` worker is now included in the Android 14 ADPF performance session, so Android can account for its CPU work as part of frame production. This is scheduling guidance, not a guaranteed clock or FPS increase.
 - RE6 now exposes an experimental **427x240** base resolution in Settings → Display → Base resolution. It takes effect after restarting the game. Use it only as a GPU-bound fallback when 640x360 cannot hold the 30 FPS budget; the HUD and text become substantially softer.
 - Compare 640x360 and 427x240 in the same demanding scene. Keep the GPU time, executor time, FPS, 1% low and heat readings. If FPS barely changes at 240p, the limit is probably not pixel shading alone.
+
+## Optional Mali driver A/B test
+
+If the current system driver remains GPU-bound, try the linked Mesa PanVK v26.3.1 AdrenoTools package only as an isolated experiment. The upstream project lists Mali-G57 and tested Helio G99 devices; this RE6 port is not yet validated on PanVK. Keep the system driver as the rollback path. Import the ZIP through the GPU driver screen, restart, and verify the log reports PanVK rather than the system driver before comparing FPS. If the importer rejects the package's minApi, do not bypass that check.
