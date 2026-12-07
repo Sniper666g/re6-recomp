@@ -96,10 +96,10 @@ public final class DriverActivity extends Activity {
 
     private void build() {
         list.removeAllViews();
-        note("Custom Android ARM64 Vulkan drivers. Adreno: Turnip / Qualcomm. Mali G57: experimental PanVK builds may work, "
+        note(Ru.translate("Custom Android ARM64 Vulkan drivers. Adreno: Turnip / Qualcomm. Mali G57: experimental PanVK builds may work, "
                         + "but are not validated for this RE6 port and may be slower or show rendering bugs. Check the package's "
                         + "Android API requirement before importing. The app falls back to the system driver if the custom one "
-                        + "cannot load or draw. Changes take effect on the next start.");
+                        + "cannot load or draw. Changes take effect on the next start."));
         status = text("", 14, CREAM, false);
         status.setPadding(dp(4), dp(6), dp(4), 0);
         status.setVisibility(View.GONE);

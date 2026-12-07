@@ -360,7 +360,7 @@ final class SettingsMenu {
         header(tr("Performance mode", "性能模式"));
         choice(tr("Low-end mode", "低性能模式"),
                 tr("For weak phones. On: 540p; Toaster: 360p; G99 Max: 360p, skips shadow passes, disables anisotropic filtering and FSR, enables asynchronous presentation and lighter Vulkan barriers, and caps the game at 30 FPS to reduce sustained load. The 30 FPS cap is a limit, not a guarantee in demanding scenes. Some legacy foliage and transparent-effect switches in the shared runtime are MH Rise-only and do not change RE6. This trades image quality for speed. Off restores your previous settings. The resolution takes effect on the next start; the other changes apply live.",
-                        "Для слабых телефонов. Вкл.: 540p; Toaster: 360p; G99 Max: 360p, отключает проходы теней, анизотропную фильтрацию и FSR, включает асинхронную отправку и облегчённые Vulkan-барьеры, а также ограничивает игру 30 FPS для снижения нагрева. Ограничение 30 FPS не гарантирует 30 кадров в тяжёлых сценах. Некоторые старые переключатели листвы и прозрачных эффектов в общем коде относятся только к MH Rise и не меняют RE6. Это обмен качества картинки на скорость. При выключении прежние настройки восстанавливаются. Разрешение применяется после перезапуска, остальные изменения — сразу."),
+                        "适用于性能较弱的手机。开启：540p；Toaster：360p；G99 Max：360p，跳过阴影绘制，关闭各向异性过滤和 FSR，启用异步呈现和更轻的 Vulkan 屏障，并将游戏帧率上限设为 30 FPS 以降低持续负载。30 FPS 只是上限，无法保证高负载场景始终达到 30 帧。共享运行时中的部分旧版植被和透明效果开关仅适用于 MH Rise，不会改变 RE6。以画质换取速度。关闭后恢复之前的设置。分辨率需要重启游戏，其余更改立即生效。"),
                 new String[] {tr("Off", "关"), tr("On", "开"), tr("Toaster", "极低"), tr("G99 Max", "G99 极限性能")},
                 this::lowEnd, v -> {
                     int was = lowEnd();
