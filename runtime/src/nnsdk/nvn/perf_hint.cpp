@@ -113,9 +113,13 @@ void perf_hint_frame(int64_t period_ns) {
     tids.erase(std::unique(tids.begin(), tids.end()), tids.end());
     APerformanceHintSession* s = g_session.load();
 
+    // ADPF session methods are not thread-safe. While the background thread creates the session or calls setThreads,
+    // do not report work or update the target from the frame thread.
+    if (g_busy.load(std::memory_order_acquire)) return;
+
     // Los hilos: la sesión se crea con los que haya; si cambian, se rehace (sin setThreads, Android 13, se queda con los
     // primeros: los tres críticos viven todo el juego)
-    if (!tids.empty() && tids != g_in_session && !g_busy.load() && (!s || a.set_threads)) {
+    if (!tids.empty() && tids != g_in_session && (!s || a.set_threads)) {
         static int tries = 0;
         if (s || tries++ < 3) {
             g_in_session = tids;
