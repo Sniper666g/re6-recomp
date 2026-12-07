@@ -97,9 +97,10 @@ public final class DriverActivity extends Activity {
 
     private void build() {
         list.removeAllViews();
-        note("Adreno GPUs (Snapdragon) only, at your own risk. Add a driver .zip (meta.json and the .so library, like the "
-                        + "Turnip ones for AdrenoTools) and pick it. It takes effect the next time the game starts; if the game "
-                        + "can't draw with it, it goes back to the system's by itself.");
+        note("Custom Android ARM64 Vulkan drivers. Adreno: Turnip / Qualcomm. Mali G57: experimental PanVK builds may work, "
+                        + "but are not validated for this RE6 port and may be slower or show rendering bugs. Check the package's "
+                        + "Android API requirement before importing. The app falls back to the system driver if the custom one "
+                        + "cannot load or draw. Changes take effect on the next start.");
         status = text("", 14, CREAM, false);
         status.setPadding(dp(4), dp(6), dp(4), 0);
         status.setVisibility(View.GONE);

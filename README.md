@@ -35,11 +35,14 @@ port), changed to run Resident Evil 6.
 | AYN Odin 2 | Snapdragon 8 Gen 2 / Adreno 740 | **Qualcomm system driver** | Steady 60 fps at 720p (the screen's limit) |
 
 About drivers:
-- **Try Turnip first on Adreno 8xx, the system driver first on Adreno 7xx.** On the Y700 the system driver drops
+- **Adreno:** try Turnip first on Adreno 8xx, the system driver first on Adreno 7xx. On the Y700 the system driver drops
   frames, makes the menus slow and flickers lights; on the Odin 2 Turnip gets 43–51 fps in the heaviest scenes.
+- **Mali G57:** experimental PanVK builds exist and have been tested on some Helio G99 phones, but they are not yet
+  validated with this RE6 port. They may be slower or have rendering bugs; keep the system driver as the fallback.
 - On Qualcomm's system driver the app keeps "extended dynamic state" and "dynamic vertex input" off, whatever the
   settings say: with them on, that driver draws models wrong.
-- Turnip isn't shipped with the app; import it yourself as a `.zip` (AdrenoTools format).
+- Custom drivers aren't shipped with the app; import an Android ARM64 `.zip` (AdrenoTools-compatible format). The app
+  checks a package's `minApi` when it is present and falls back to the system driver if a custom driver cannot draw.
 - Other GPUs, from players' reports (not tested here): a Mali-G615 (Dimensity 8350) runs at 40–50 fps at 720p, so
   turn on Low-end mode there; a Samsung Xclipse 550 showed a black screen at the title video until v0.1.15.
   PowerVR is untested. Reports are welcome.
@@ -85,7 +88,7 @@ and `romfs/nativeNXx64/serial.srt`, and that the RomFS is the same version as th
    - **File access**: allow "access to all files". The game only reads the game folder and only writes the data folder.
    - **Game folder**: pick `RE6Port/game`; the app finds `exefs` and `romfs` and checks the version ("1.0.0" or "1.0.2").
    - **Data folder**: for saves, settings, shader caches and logs; a folder of its own is best, e.g. `RE6Port/data`.
-   - **GPU driver**: keep "System driver", or "Add driver (.zip)" to import Turnip and select it. You can change it later
+   - **GPU driver**: keep "System driver", or "Add driver (.zip)" to import a compatible custom driver (Turnip for Adreno; experimental PanVK for Mali G57) and select it. You can change it later
      in Settings → System → GPU driver; it applies at the next start.
 3. On the first start the game shows its terms of use; accept them and it makes a save.
 
@@ -182,7 +185,7 @@ changes them); their own come back on leaving.
 
 ## FAQ
 
-**It closes at start, or the picture is wrong?** Try the other driver (system ↔ Turnip). On the system driver keep
+**It closes at start, or the picture is wrong?** Try the system driver instead of the custom driver. On the system driver keep
 "extended dynamic state" and "dynamic vertex input" off.
 
 **Black bars at the sides?** Graphics & Audio → Aspect ratio → Fullscreen fit, then restart the game.

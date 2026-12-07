@@ -73,7 +73,7 @@ void* open_custom() {
         const char* err = dlerror();
         NVN_LOG("driver %s (%s): libadrenotools could not open it (%s); using the system driver\n", folder.c_str(), library.c_str(),
                 err ? err : "no details");
-        drop(folder, "could not be opened (not an Adreno, or not an Android driver?)");
+        drop(folder, "could not be opened (not a loadable Android Vulkan driver?)");
         return nullptr;
     }
     g_custom = true;

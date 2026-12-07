@@ -1,5 +1,5 @@
 #pragma once
-// El driver de Vulkan: el del sistema, o uno del usuario para una Adreno (Turnip u otro), elegido en la pantalla de inicio
+// El driver de Vulkan: el del sistema o uno del usuario (Turnip para Adreno, PanVK experimental para Mali), elegido en la pantalla de inicio
 // (SetupActivity, "Driver de GPU") y cargado con libadrenotools. Las vk* son los punteros de volk: se llenan aquí, desde el
 // vkGetInstanceProcAddr del driver que toque.
 //

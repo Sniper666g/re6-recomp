@@ -2,6 +2,7 @@ package io.github.iamwilmar.mhriseport;
 
 import android.content.Context;
 import android.net.Uri;
+import android.os.Build;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -126,6 +127,14 @@ final class Drivers {
         if (libraries.isEmpty()) {
             deleteTree(dir);
             throw new IOException("the zip has no .so library");
+        }
+        if (meta != null) {
+            int minApi = meta.optInt("minApi", 0);
+            if (minApi > Build.VERSION.SDK_INT) {
+                deleteTree(dir);
+                throw new IOException("This driver requires Android API " + minApi + "; this phone is API "
+                        + Build.VERSION.SDK_INT + ".");
+            }
         }
         String library = meta != null ? meta.optString("libraryName", "") : "";
         if (library.isEmpty() || !libraries.contains(library)) library = libraries.get(0);
