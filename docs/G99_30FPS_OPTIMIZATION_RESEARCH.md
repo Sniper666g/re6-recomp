@@ -39,3 +39,6 @@ Official API references:
 ## Validation
 
 Every optimization is a separate commit and must build before installation. Compare the same scene, save, camera, 360p resolution, driver, FPS cap and thermal starting condition. Keep a known-good APK for rollback. Record whether visual correctness changed.
+
+
+Build validation for this branch uses the same optimized G99 test APK workflow as the existing experimental branch.
