@@ -232,12 +232,17 @@ void replay_loop() {
         CPU_ZERO(&fastest);
         CPU_ZERO(&second);
         const int n = static_cast<int>(sysconf(_SC_NPROCESSORS_CONF));
-        std::vector<long> freq(n, 0);
+        std::vector<long> freq(n, 0), capacity(n, 0);
         for (int i = 0; i < n; i++) {
             char path[96];
             snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i);
             if (FILE* f = fopen(path, "r")) {
                 if (fscanf(f, "%ld", &freq[i]) != 1) freq[i] = 0;
+                fclose(f);
+            }
+            snprintf(path, sizeof path, "/sys/devices/system/cpu/cpu%d/cpu_capacity", i);
+            if (FILE* f = fopen(path, "r")) {
+                if (fscanf(f, "%ld", &capacity[i]) != 1) capacity[i] = 0;
                 fclose(f);
             }
             best = std::max(best, freq[i]);
@@ -249,8 +254,25 @@ void replay_loop() {
             if (best && freq[i] == best) CPU_SET(i, &fastest);
             if (next && freq[i] == next) CPU_SET(i, &second);
         }
-        const cpu_set_t& mine = CPU_COUNT(&fastest) == 1 && CPU_COUNT(&second) >= 2 ? second : fastest;
-        if (CPU_COUNT(&mine) > 0) sched_setaffinity(0, sizeof mine, &mine);
+
+        // Match the critical-thread policy in os.cpp. On a 2+6 SoC such as Helio G99,
+        // pinning this helper to the two A76 cores can make it compete with the game's
+        // main thread and NvnSubmit. Keep that pin only on chips where the remaining
+        // cores are at least half as capable (the "no small cores" case).
+        const int fast_count = CPU_COUNT(&fastest);
+        const int second_count = CPU_COUNT(&second);
+        long least_capacity = LONG_MAX, most_capacity = 0;
+        for (long value : capacity) {
+            if (value <= 0) continue;
+            least_capacity = std::min(least_capacity, value);
+            most_capacity = std::max(most_capacity, value);
+        }
+        const bool no_small_cores = most_capacity > 0 && least_capacity != LONG_MAX &&
+                                   least_capacity * 2 >= most_capacity;
+        const cpu_set_t* mine = nullptr;
+        if (fast_count == 1 && second_count >= 2) mine = &second;
+        else if (fast_count >= 3 || (fast_count == 2 && no_small_cores)) mine = &fastest;
+        if (mine) sched_setaffinity(0, sizeof(*mine), mine);
     }
     prctl(PR_SET_TIMERSLACK, 10'000ul);  // (the naps: 100 us, not 100 to 150)
     for (;;) {
