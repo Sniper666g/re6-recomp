@@ -559,6 +559,8 @@ final class SettingsMenu {
                         + "Use even dimensions between 320×180 and 3840×2160. Takes effect on the next start.",
                         "手动输入游戏 3D 渲染的宽度和高度。原有预设仍可使用。尺寸需为偶数，范围 320×180 至 3840×2160。下次启动生效。"),
                 v -> editCustomResolution(), false);
+        if (has("resolution_custom"))
+            note(tr("The custom size overrides the preset above.", "自定义尺寸会覆盖上方的预设。"));
         exclusive(tr("Aspect ratio", "宽高比"),
                 tr("The shape of the picture on your screen. 16:9 is the game's own, with black bars on a screen of "
                         + "another shape. The forced shapes stretch the game's picture (at once). Fullscreen fit renders the "

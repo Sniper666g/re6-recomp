@@ -411,8 +411,9 @@ struct BaseResolution {
 };
 BaseResolution base_resolution() {
     if (NVN_FLAG("resolution_custom")) {
-        const float width = nnsdk::ini::number("custom_width");
-        const float height = nnsdk::ini::number("custom_height");
+        // This is called every frame; read the custom dimensions from mhr.ini only once, not from storage per frame.
+        static const float width = nnsdk::ini::number("custom_width");
+        static const float height = nnsdk::ini::number("custom_height");
         if (std::isfinite(width) && std::isfinite(height) &&
             width >= 320 && width <= 3840 && height >= 180 && height <= 2160 &&
             std::floor(width) == width && std::floor(height) == height &&
