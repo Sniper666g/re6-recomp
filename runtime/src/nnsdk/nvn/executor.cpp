@@ -12250,6 +12250,9 @@ void Executor::warm_up() {
         const uint64_t inputs = vs ? vs->input_generics : 0;
         std::lock_guard lock(warm_mutex_);
         if (warm_done_.count(h) || warm_builds_.count(h)) { ++taken; continue; }
+        // Include startup warm-up jobs in the existing HUD counter, so players can wait
+        // for the known pipelines to finish before entering a demanding area.
+        hud::shader_queued();
         PipelineTask task([rec, modules, inputs, layout, rp, cache] {
             PipelineBuild result;
             const auto start = std::chrono::steady_clock::now();
@@ -12258,6 +12261,7 @@ void Executor::warm_up() {
                 : make_graphics_pipeline(rec.key, modules, inputs, layout, rp, cache, result.pipeline);
             result.driver_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - start).count();
             if (result.status != VK_SUCCESS) std::copy(std::begin(rec.module), std::end(rec.module), result.modules);
+            hud::shader_done();
             return result;
         });
         auto build = enqueue_pipeline(std::move(task), false);

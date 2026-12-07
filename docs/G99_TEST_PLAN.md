@@ -35,6 +35,18 @@ Send the exact settings, scene, FPS and 1% low, temperature after the run, and t
 The GitHub Actions workflow uploads the test APK as the `re6port` artifact after a successful build. Download it from the workflow run's Artifacts section.
 
 
+## Shader pipeline pre-warm (G99)
+
+The runtime already records pipelines encountered in a session and saves the driver's Vulkan pipeline cache. On the next launch it recreates known pipelines on background workers before they are needed. This is a learning cache, not a guarantee that every future scene or shader permutation is known.
+
+- First run: play through the areas/effects you want to teach the cache, then exit normally so pipeline records and the driver cache can be saved.
+- Later runs: enable the HUD line **Shaders building** (Settings → Performance). It now counts both startup pre-warm jobs and pipelines compiled lazily during play. Wait for the count to return to zero at the title/menu before starting a demanding mission.
+- New content, effects, graphics settings, game updates, or a different GPU driver can introduce new pipeline variants. Those are learned when first encountered and become candidates for the next launch.
+- In the log, look for `precalentado:` (how many recorded pipelines were recreated), `caché de pipelines` (driver cache saved/loaded), and `warm-up:` (recently used pipelines prioritized).
+- Do not delete the app's separate data folder between runs; that also deletes the learned pipeline records and cache.
+
+This does not precompile shaders that the game has never exposed to the renderer. A complete first-run cache would require a reliable route through every scene and every graphics permutation, which the game does not currently provide.
+
 ## Optional Mali-G57 custom-driver comparison
 
 Only after recording a system-driver baseline, compare custom drivers one at a time:
