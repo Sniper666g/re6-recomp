@@ -103,6 +103,7 @@ struct Queue {
     std::atomic<bool> spin{false};     // <data>/record_spin, read at each start: the replay thread never naps
 };
 Queue Q;
+std::atomic<pid_t> g_record_tid{0};
 
 // How the replay thread waits for calls. It makes them three or four times faster than the executor queues them, so it
 // is out of work most of the time. It used to spin on sched_yield for the next one: a whole core busy, more than half
@@ -344,7 +345,6 @@ void replay_loop() {
 }
 
 std::atomic<bool> g_installed{false};
-std::atomic<pid_t> g_record_tid{0};
 
 // ---- the wrappers (the driver's signatures) ----
 void VKAPI_PTR w_BeginRenderPass(VkCommandBuffer c, const VkRenderPassBeginInfo* b, VkSubpassContents s) {
