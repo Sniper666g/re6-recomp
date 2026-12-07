@@ -11,18 +11,20 @@ This branch is an isolated experimental build for the Infinix X6833B (Helio G99,
 
 ## First run: baseline
 
+User-reported initial result on the Infinix X6833B: RE6 prologue at 720p, defaults, about 10-19 FPS and roughly 15 FPS steady. This first APK was a RelWithDebInfo/debuggable build, not the optimized player build; compare again with the optimized Release APK before attributing the result to the GPU/runtime.
+
 1. Install the G99 test APK and point it at the same legally dumped game files and a separate data folder.
 2. Leave driver selection on System driver for the first run.
-3. Enable the performance overlay: FPS, frame time / 1% low, CPU, GPU (if readable), RAM and shader pipeline count.
+3. In Settings → System → Performance, enable FPS, Frame time, CPU usage, GPU usage (if readable), Memory, Heat and Shaders building. Keep these visible for the test.
 4. Use the same scene for 2-3 minutes after shaders have warmed up. Record average FPS, worst drops, frame time, temperature and whether clocks throttle.
 5. Exit normally and preserve `log.txt` and `crash.txt` from the test app's data folder.
 
 ## Diagnostic settings
 
-- Start with default graphics settings and the game's normal resolution.
+- Start with default graphics settings and the game's normal resolution. The CI workflow now sets `RELEASE=1` so the test APK uses the optimized `-O3`, non-debuggable player build.
 - If the scene is too slow to measure, repeat at 640x360, then 427x240, without changing anything else.
 - Do not force `short_subgroups`, `no_warp_barriers`, `no_robust`, or `no_pack_half_fix`. These are correctness workarounds, not generic speed switches.
-- Test optional optimizations one at a time only after the baseline: `gpu_unswizzle`, `async_present`, and `bc_astc`. Record first-load stutter separately from steady-state FPS.
+- Test optional optimizations one at a time only after the baseline: `gpu_unswizzle`, `async_present`, and `bc_astc`. Record first-load stutter separately from steady-state FPS. On the G99, do not enable the 'Game threads on the fast cores' pinning option yet: the phone has only two Cortex-A76 performance cores, so we need measurements before changing affinity.
 
 ## Report
 
