@@ -43,3 +43,6 @@ The GitHub Actions workflow uploads the test APK as the `re6port` artifact after
 ## Optional Mali driver A/B test
 
 If the current system driver remains GPU-bound, try the linked Mesa PanVK v26.3.1 AdrenoTools package only as an isolated experiment. The upstream project lists Mali-G57 and tested Helio G99 devices; this RE6 port is not yet validated on PanVK. Keep the system driver as the rollback path. Import the ZIP through the GPU driver screen, restart, and verify the log reports PanVK rather than the system driver before comparing FPS. If the importer rejects the package's minApi, do not bypass that check.
+
+- G99 Max now selects a **30 FPS cap** rather than lifting the cap to 60. This reduces unnecessary work and heat in light scenes; it does not force the GPU to produce 30 FPS in heavy scenes. The game may still fall below the cap.
+- The shared runtime contains a few MH Rise-only graphics switches (moving shadows, foliage sway and reduced transparent effects). They do not change RE6 and must not be counted as RE6 optimizations.

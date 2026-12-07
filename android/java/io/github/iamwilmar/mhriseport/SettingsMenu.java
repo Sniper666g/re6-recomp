@@ -309,7 +309,7 @@ final class SettingsMenu {
     // ---- Performance mode (low-end preset): one row that sets the resolution and the frame rate for a weak
     // phone, and puts them back as they were when it's turned off ----
     static final String[] RESOLUTIONS = {null, "resolution_240", "resolution_360", "resolution_540", "resolution_900", "resolution_1080"};
-    // Caps under 60: Low-end mode lifts them to 60 (people turn it on for the frame rate; it never lowers it)
+    // On and Toaster lift caps under 60; G99 Max uses a 30 FPS cap to reduce sustained heat.
     static final java.util.Set<String> SLOW_CAPS = new java.util.HashSet<>(java.util.Arrays.asList("fps_20", "fps_25", "fps_30", "fps_40", "fps_45"));
     static final String[] FPS_CAPS = {null, "fps_20", "fps_25", "fps_30", "fps_40", "fps_45", "60fps", "fps_90", "fps_120", "fps_144"};
 
@@ -359,13 +359,8 @@ final class SettingsMenu {
     private void buildLowEnd() {
         header(tr("Performance mode", "性能模式"));
         choice(tr("Low-end mode", "低性能模式"),
-                tr("For weak phones, in one step, for a higher frame rate: it lowers the resolution and never the frame "
-                        + "rate (a limit under 60 goes up to 60; a higher one stays). On: 540p. Toaster: 360p. G99 Max: "
-                        + "360p with shadows, moving shadows, foliage sway, transparent effects, anisotropic filtering and "
-                        + "FSR disabled; asynchronous presentation, skipping empty barriers and lighter fragment barriers enabled. Adaptive resolution "
-                        + "stays on. This trades image quality for speed. Off restores your previous settings. The resolution "
-                        + "takes effect on the next start; the other changes apply live.",
-                        "为性能较弱的手机一键提升帧率。开启：540p；极低：360p；G99 Max：360p，并关闭阴影、动态阴影、植被摆动、透明特效、各向异性过滤和 FSR，同时开启异步呈现、跳过空 GPU 屏障及更轻的片元屏障（实验性）。若出现画面异常，可在性能设置中关闭“更轻的 GPU 屏障”。保留动态分辨率，以画质换取速度。关闭后恢复之前的设置。分辨率需重启游戏生效，其余设置立即生效。"),
+                tr("For weak phones. On: 540p; Toaster: 360p; G99 Max: 360p, skips shadow passes, disables anisotropic filtering and FSR, enables asynchronous presentation and lighter Vulkan barriers, and caps the game at 30 FPS to reduce sustained load. The 30 FPS cap is a limit, not a guarantee in demanding scenes. Some legacy foliage and transparent-effect switches in the shared runtime are MH Rise-only and do not change RE6. This trades image quality for speed. Off restores your previous settings. The resolution takes effect on the next start; the other changes apply live.",
+                        "Для слабых телефонов. Вкл.: 540p; Toaster: 360p; G99 Max: 360p, отключает проходы теней, анизотропную фильтрацию и FSR, включает асинхронную отправку и облегчённые Vulkan-барьеры, а также ограничивает игру 30 FPS для снижения нагрева. Ограничение 30 FPS не гарантирует 30 кадров в тяжёлых сценах. Некоторые старые переключатели листвы и прозрачных эффектов в общем коде относятся только к MH Rise и не меняют RE6. Это обмен качества картинки на скорость. При выключении прежние настройки восстанавливаются. Разрешение применяется после перезапуска, остальные изменения — сразу."),
                 new String[] {tr("Off", "关"), tr("On", "开"), tr("Toaster", "极低"), tr("G99 Max", "G99 极限性能")},
                 this::lowEnd, v -> {
                     int was = lowEnd();
@@ -389,7 +384,8 @@ final class SettingsMenu {
                     } else {
                         if (was == 3 && v != 3) restoreLowEndExtraFlags();
                         choose(RESOLUTIONS, v >= 2 ? "resolution_360" : "resolution_540");
-                        if (SLOW_CAPS.contains(chosen(FPS_CAPS))) choose(FPS_CAPS, "60fps");
+                        if (v == 3) choose(FPS_CAPS, "fps_30");
+                        else if (SLOW_CAPS.contains(chosen(FPS_CAPS))) choose(FPS_CAPS, "60fps");
                         put("fast_textures", true);
                         if (v == 3) {
                             for (String key : LOW_END_EXTRA_FLAGS) put(key, true);
