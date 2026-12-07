@@ -2,7 +2,7 @@ name: build
 
 on:
   push:
-    branches: [main, g99-mali-optimization]
+    branches: [main, g99-mali-optimization, g99-stable-30fps]
   pull_request:
   workflow_dispatch:
 
