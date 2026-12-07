@@ -325,7 +325,7 @@ final class SettingsMenu {
 
     private static final String[] LOW_END_EXTRA_FLAGS = {
             "no_shadows", "no_dynamic_shadows", "no_foliage_sway", "effects_lowest",
-            "no_af", "no_fsr", "async_present", "tight_barriers", "barrier_bits", "record_small_cores"
+            "no_af", "no_fsr", "async_present", "tight_barriers", "barrier_bits", "record_small_cores", "gpu_unswizzle"
     };
 
     private void saveLowEndExtraFlags() {
@@ -362,8 +362,9 @@ final class SettingsMenu {
                 tr("For weak phones, in one step, for a higher frame rate: it lowers the resolution and never the frame "
                         + "rate (a limit under 60 goes up to 60; a higher one stays). On: 540p. Toaster: 360p. G99 Max: "
                         + "360p with shadows, moving shadows, foliage sway, transparent effects, anisotropic filtering and "
-                        + "FSR disabled; asynchronous presentation, skipping empty barriers and lighter fragment barriers enabled. Adaptive resolution "
-                        + "stays on. This trades image quality for speed. Off restores your previous settings. The resolution "
+                        + "FSR disabled; asynchronous presentation, skipping empty barriers, lighter fragment barriers and GPU texture unswizzle enabled. "
+                        + "GPU unswizzle is experimental and can add GPU work while textures load; turn it off in Performance if it stutters. "
+                        + "Adaptive resolution stays on. This trades image quality for speed. Off restores your previous settings. The resolution "
                         + "takes effect on the next start; the other changes apply live.",
                         "为性能较弱的手机一键提升帧率。开启：540p；极低：360p；G99 Max：360p，并关闭阴影、动态阴影、植被摆动、透明特效、各向异性过滤和 FSR，同时开启异步呈现、跳过空 GPU 屏障及更轻的片元屏障（实验性）。若出现画面异常，可在性能设置中关闭“更轻的 GPU 屏障”。保留动态分辨率，以画质换取速度。关闭后恢复之前的设置。分辨率需重启游戏生效，其余设置立即生效。"),
                 new String[] {tr("Off", "关"), tr("On", "开"), tr("Toaster", "极低"), tr("G99 Max", "G99 极限性能")},
@@ -421,8 +422,8 @@ final class SettingsMenu {
         height.setSingleLine(true);
         width.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         height.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        width.setHint("Width");
-        height.setHint("Height");
+        width.setHint(tr("Width", "宽度"));
+        height.setHint(tr("Height", "高度"));
         width.setText(has("resolution_custom") ? ini.get("custom_width") : "640");
         height.setText(has("resolution_custom") ? ini.get("custom_height") : "360");
         width.setTextColor(CREAM);
