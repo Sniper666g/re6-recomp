@@ -62,6 +62,7 @@ public final class SetupActivity extends Activity {
     private boolean inBrowser;
     private boolean shown, waitingAccess;
     private boolean chinese;
+    private boolean russian;
     private DumpScanner.Result found;  // the game files of the game folder, once scanned
 
     private LinearLayout body, buttons;
@@ -71,6 +72,7 @@ public final class SetupActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         chinese = SettingsMenu.usesChinese(this);
+        russian = SettingsMenu.usesRussian(this);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -134,7 +136,7 @@ public final class SetupActivity extends Activity {
     // ---- the pages ------------------------------------------------------------------------------------------------------
 
     private String tr(String english, String simplifiedChinese) {
-        return chinese ? simplifiedChinese : english;
+        return russian ? Ru.translate(english) : chinese ? simplifiedChinese : english;
     }
 
     private void showPermission() {
