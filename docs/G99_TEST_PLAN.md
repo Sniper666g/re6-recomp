@@ -50,3 +50,5 @@ If the current system driver remains GPU-bound, try the linked Mesa PanVK v26.3.
 For the G99 Max comparison, leave the new 30 FPS cap enabled for the warm 5-minute run; it is only a ceiling and does not guarantee 30 FPS in a GPU-bound scene.
 
 The ADPF session's thread-list update is asynchronous; frames skip hint reporting while that update is in flight so the Android session API is never called concurrently.
+
+The new G99 Max and PanVK help text is included in the Russian UI dictionary as well as English/Chinese settings text.
