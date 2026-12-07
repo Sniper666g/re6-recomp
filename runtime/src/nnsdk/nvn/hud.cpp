@@ -54,8 +54,13 @@ constexpr uint32_t kW = 44, kH = 26;       // en píxeles del swapchain (1920x10
 constexpr int32_t kX = 8, kY = 8;          // esquina superior izquierda
 // The overlay with its other lines: a box at most this big (scale-2 text, 12 x 20 pixels a character and a line)
 constexpr uint32_t kStatsW = 360, kStatsH = 170;
+constexpr uint32_t kWarmW = 520, kWarmH = 112;
 constexpr int kStatsLine = 20, kStatsPad = 8, kStatsLines = 8;
 std::atomic<int> g_building{0};  // pipelines in the background threads (shader_queued / shader_done)
+std::atomic<uint32_t> g_warm_total{0}, g_warm_done{0};
+std::atomic<bool> g_warm_active{false};
+std::atomic<int> g_warm_result{0};  // 0: empty, 1: complete, 2: partial, 3: SPIR-V cache unavailable
+std::atomic<int64_t> g_warm_show_until{0};
 // El panel de ajustes (ver hud.h): un cajón que sale del borde derecho, de un tercio del ancho de la pantalla y toda su
 // altura, con una fila por ajuste.
 constexpr int64_t kPanelSlideNs = 180'000'000;    // lo que tarda en salir o esconderse
@@ -154,6 +159,22 @@ public:
         if (failed_) return;
         const bool bgra = format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB;
         if (!bgra && format != VK_FORMAT_R8G8B8A8_UNORM && format != VK_FORMAT_R8G8B8A8_SRGB) return;
+        const bool warming = g_warm_active.load(std::memory_order_acquire);
+        const int64_t show_until = g_warm_show_until.load(std::memory_order_relaxed);
+        if ((warming || now < show_until) && extent.width >= kWarmW && extent.height >= kWarmH + 24 &&
+            reserve(uploads.loading, kWarmW, kWarmH)) {
+            Buffer& b = *uploads.loading;
+            draw_warmup(canvas(b, kWarmW, kWarmH), bgra, warming);
+            VkBufferImageCopy region{};
+            region.bufferRowLength = kWarmW;
+            region.bufferImageHeight = kWarmH;
+            region.imageSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+            region.imageOffset = {static_cast<int32_t>((extent.width - kWarmW) / 2),
+                                  static_cast<int32_t>(extent.height - kWarmH - 24), 0};
+            region.imageExtent = {kWarmW, kWarmH, 1};
+            overlay_copy(cmd, b, image, region, kWarmW, kWarmH, true);
+            return;  // keep the startup panel clear of the performance HUD and settings drawer
+        }
         const bool stats = !NVN_FLAG("no_hud_frametime") || !NVN_FLAG("no_hud_cpu") || !NVN_FLAG("no_hud_gpu") || !NVN_FLAG("no_hud_ram") ||
                            !NVN_FLAG("no_hud_heat") || !NVN_FLAG("no_hud_shaders");
         if (!hidden_ && stats) {
@@ -402,6 +423,49 @@ private:
         order_present_writes(cmd, image);
         vkCmdCopyBufferToImage(cmd, panel_->buffer, image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &region);
     }
+    // Startup screen: a compact, opaque panel over the title/menu while known Vulkan pipelines are warmed.
+    void draw_warmup(Rgba* px, bool bgra, bool active) const {
+        const int w = static_cast<int>(kWarmW), h = static_cast<int>(kWarmH);
+        const auto put = [&](int x, int y, Rgba c) {
+            if (x < 0 || y < 0 || x >= w || y >= h) return;
+            px[y * w + x] = bgra ? Rgba{c.b, c.g, c.r, c.a} : c;
+        };
+        const auto rect = [&](int x, int y, int rw, int rh, Rgba c) {
+            for (int yy = y; yy < y + rh; ++yy)
+                for (int xx = x; xx < x + rw; ++xx) put(xx, yy, c);
+        };
+        const auto text = [&](int x, int y, int scale, const char* s, Rgba c) {
+            for (; *s; ++s, x += 6 * scale) {
+                const Glyph* glyph = nullptr;
+                for (const Glyph& candidate : kFont) if (candidate.c == *s) glyph = &candidate;
+                if (!glyph) continue;
+                for (int row = 0; row < 7; ++row)
+                    for (int bit = 0; bit < 5; ++bit)
+                        if (glyph->rows[row] & (0x10 >> bit)) rect(x + bit * scale, y + row * scale, scale, scale, c);
+            }
+        };
+        rect(0, 0, w, h, kBack);
+        rect(0, 0, w, 3, kEdge);
+        rect(0, h - 3, w, 3, kEdge);
+        const char* title = "PODGOTOVKA SHADEROV";
+        text((w - static_cast<int>(strlen(title)) * 18 + 3) / 2, 13, 3, title, kText);
+        if (active) {
+            char line[48];
+            const uint32_t total = g_warm_total.load(std::memory_order_relaxed);
+            const uint32_t done = std::min(g_warm_done.load(std::memory_order_relaxed), total);
+            snprintf(line, sizeof line, "DONE %u / %u", done, total);
+            text((w - static_cast<int>(strlen(line)) * 12 + 2) / 2, 48, 2, line, kDim);
+            rect(20, 82, w - 40, 12, kOff);
+            const int fill = total ? static_cast<int>((uint64_t(done) * (w - 40)) / total) : 0;
+            if (fill > 0) rect(20, 82, fill, 12, kGood);
+        } else {
+            const int result = g_warm_result.load(std::memory_order_relaxed);
+            const char* status = result == 1 ? "GOTOVO" : result == 2 ? "PARTIAL - LOW MEMORY" :
+                                 result == 3 ? "CACHE NOT READY" : "CACHE EMPTY - PLAY TO LEARN";
+            text((w - static_cast<int>(strlen(status)) * 12 + 2) / 2, 53, 2, status, result == 1 ? kGood : kDim);
+        }
+    }
+
     // La cabecera y una fila por ajuste: su nombre y un interruptor (verde con el pomo a la derecha, encendido; gris con el
     // pomo a la izquierda, apagado).
     void draw_panel(Rgba* px, bool bgra) const {
@@ -752,6 +816,22 @@ Hud g_hud;
 void real_frame(int64_t now_ns) { g_hud.real_frame(now_ns); }
 void shader_queued() { g_building.fetch_add(1, std::memory_order_relaxed); }
 void shader_done() { g_building.fetch_sub(1, std::memory_order_relaxed); }
+void warmup_begin(uint32_t total) {
+    g_warm_total.store(total, std::memory_order_relaxed);
+    g_warm_done.store(0, std::memory_order_relaxed);
+    g_warm_result.store(total ? 2 : 0, std::memory_order_relaxed);
+    g_warm_show_until.store(0, std::memory_order_relaxed);
+    g_warm_active.store(true, std::memory_order_release);
+}
+void warmup_progress(uint32_t done) { g_warm_done.store(done, std::memory_order_relaxed); }
+void warmup_end(bool complete, bool cache_ready) {
+    const uint32_t total = g_warm_total.load(std::memory_order_relaxed);
+    g_warm_result.store(total == 0 ? 0 : !cache_ready ? 3 : complete ? 1 : 2, std::memory_order_relaxed);
+    g_warm_active.store(false, std::memory_order_release);
+    const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+    g_warm_show_until.store(now + 1'500'000'000, std::memory_order_relaxed);
+}
 void generated_frame() { g_hud.generated_frame(); }
 void record(Uploads& uploads, VkCommandBuffer cmd, VkImage image, VkExtent2D extent, VkFormat format) {
     g_hud.record(uploads, cmd, image, extent, format);
