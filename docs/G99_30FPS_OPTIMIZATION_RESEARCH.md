@@ -42,3 +42,7 @@ Every optimization is a separate commit and must build before installation. Comp
 
 
 Build validation for this branch uses the same optimized G99 test APK workflow as the existing experimental branch.
+
+## Driver candidate for Mali G57
+
+The custom-driver importer already uses libadrenotools' generic custom-driver path (without KGSL memory-import hooks), and accepts an Android ARM64 driver ZIP containing a Vulkan .so. A candidate is [Mesa PanVK v26.3.1's AdrenoTools package](https://github.com/zenithblue-oss/panvk-kbase-android/releases/download/panvk-kbase-v26.3.1/Mesa-PanVK-Android-v26.3.1-795ca7ff-adrenotools.zip). The upstream project lists Mali-G57 and tested Helio G99 devices; its release notes state Android API 29 minimum. This is not evidence that it is faster or fully correct in RE6. Keep the system driver selected as the known-good fallback and compare the same demanding scene, cold/warm shader cache, GPU time, frame time and temperature. The importer rejects packages whose declared `minApi` exceeds the phone's Android API.

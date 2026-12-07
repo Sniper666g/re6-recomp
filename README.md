@@ -37,8 +37,10 @@ port), changed to run Resident Evil 6.
 About drivers:
 - **Adreno:** try Turnip first on Adreno 8xx, the system driver first on Adreno 7xx. On the Y700 the system driver drops
   frames, makes the menus slow and flickers lights; on the Odin 2 Turnip gets 43–51 fps in the heaviest scenes.
-- **Mali G57:** experimental PanVK builds exist and have been tested on some Helio G99 phones, but they are not yet
-  validated with this RE6 port. They may be slower or have rendering bugs; keep the system driver as the fallback.
+- **Mali G57:** [Mesa PanVK v26.3.1](https://github.com/zenithblue-oss/panvk-kbase-android/releases/tag/panvk-kbase-v26.3.1)
+  has been tested on G57 devices, including Helio G99 phones. The [AdrenoTools package](https://github.com/zenithblue-oss/panvk-kbase-android/releases/download/panvk-kbase-v26.3.1/Mesa-PanVK-Android-v26.3.1-795ca7ff-adrenotools.zip)
+  is a candidate for A/B testing here, but RE6 has not been benchmarked on it; it may be slower or show rendering bugs.
+  Keep the system driver as the fallback. The importer checks the package's minimum Android API when metadata provides it.
 - On Qualcomm's system driver the app keeps "extended dynamic state" and "dynamic vertex input" off, whatever the
   settings say: with them on, that driver draws models wrong.
 - Custom drivers aren't shipped with the app; import an Android ARM64 `.zip` (AdrenoTools-compatible format). The app
