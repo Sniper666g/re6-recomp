@@ -2806,10 +2806,8 @@ bool Executor::init() {
     if (serial_pipelines_) NVN_LOG("pipelines en un solo hilo (%s): sin precalentado ni async\n", c->props.deviceName);
     warm_started_ = !serial_pipelines_;
     if (warm_started_) std::thread([this] { warm_up(); }).detach();  // vive lo que el proceso (como el de NvnSubmit)
-    VkPhysicalDeviceFeatures query_features{};
-    vkGetPhysicalDeviceFeatures(c->gpu, &query_features);
-    gpu_occlusion_.store(NVN_FLAG("gpu_occlusion") && !NVN_FLAG("no_gpu_occlusion") && query_features.occlusionQuery,
-                         std::memory_order_relaxed);
+    // Occlusion queries are core Vulkan; only precise sample counts are optional, and we do not request them.
+    gpu_occlusion_.store(NVN_FLAG("gpu_occlusion") && !NVN_FLAG("no_gpu_occlusion"), std::memory_order_relaxed);
     samples_counting_ = gpu_occlusion_.load(std::memory_order_relaxed);
     VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
