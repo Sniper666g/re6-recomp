@@ -94,10 +94,13 @@ int NiceValueForPriority(Common::ThreadPriority priority) {
 #include <vector>
 
 namespace {
-constexpr size_t ANDROID_MINIMUM_PERFORMANCE_CORES = 4;
+// Keep the fast cluster focused on genuinely high-capacity cores on big.LITTLE SoCs.
+constexpr size_t ANDROID_MINIMUM_PERFORMANCE_CORES = 2;
 
-// A core counts as a performance core while it is within this much of the fastest one.
-constexpr s64 ANDROID_PERFORMANCE_CAPACITY_PERCENT = 50;
+// A core counts as a performance core only when it reaches 75% of the fastest core.
+// This keeps mid/efficiency cores (for example Cortex-A55 beside A76 on Helio G99) out
+// of the fallback render group. ADPF remains preferred and bypasses affinity when available.
+constexpr s64 ANDROID_PERFORMANCE_CAPACITY_PERCENT = 75;
 
 constexpr std::chrono::nanoseconds ANDROID_POLICY_POLL_INTERVAL = std::chrono::milliseconds{500};
 
