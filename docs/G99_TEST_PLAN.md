@@ -33,3 +33,9 @@ Send the exact settings, scene, FPS and 1% low, temperature after the run, and t
 ## Build artifact
 
 The GitHub Actions workflow uploads the test APK as the `re6port` artifact after a successful build. Download it from the workflow run's Artifacts section.
+
+## New G99 30 FPS experiments
+
+- G99 Max no longer pins the Vulkan replay helper to the A55 cluster. The long-lived `NvnRecord` worker is now included in the Android 14 ADPF performance session, so Android can account for its CPU work as part of frame production. This is scheduling guidance, not a guaranteed clock or FPS increase.
+- RE6 now exposes an experimental **427x240** base resolution in Settings → Display → Base resolution. It takes effect after restarting the game. Use it only as a GPU-bound fallback when 640x360 cannot hold the 30 FPS budget; the HUD and text become substantially softer.
+- Compare 640x360 and 427x240 in the same demanding scene. Keep the GPU time, executor time, FPS, 1% low and heat readings. If FPS barely changes at 240p, the limit is probably not pixel shading alone.
