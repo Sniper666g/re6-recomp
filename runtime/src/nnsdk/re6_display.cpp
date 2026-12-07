@@ -312,8 +312,8 @@ void apply_re6_display(const NnsdkHost& host) {
     if (NVN_FLAG("resolution_1080")) bw = 1920, bh = 1080;
     else if (NVN_FLAG("resolution_900")) bw = 1600, bh = 900;
     else if (NVN_FLAG("resolution_540")) bw = 960, bh = 540;  // weak phones (the HUD is drawn at it too: softer text)
-    else if (NVN_FLAG("resolution_360")) bw = 640, bh = 360;  // G99 Max default
     else if (NVN_FLAG("resolution_240")) bw = 427, bh = 240;  // experimental extreme-low fallback for GPU-bound scenes
+    else if (NVN_FLAG("resolution_360")) bw = 640, bh = 360;  // G99 Max default
     // Fullscreen fit: both sizes in the screen's shape, and the cameras with them.
     float aspect = 16.0f / 9.0f, screen = aspect;
     int32_t sw = 0, sh = 0;
