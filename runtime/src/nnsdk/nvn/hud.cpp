@@ -58,7 +58,7 @@ constexpr uint32_t kWarmW = 520, kWarmH = 112;
 constexpr int kStatsLine = 20, kStatsPad = 8, kStatsLines = 8;
 std::atomic<int> g_building{0};  // pipelines in the background threads (shader_queued / shader_done)
 std::atomic<uint32_t> g_warm_total{0}, g_warm_done{0};
-std::atomic<bool> g_warm_active{false};
+std::atomic<bool> g_warm_active{false}, g_warm_end_pending{false};
 std::atomic<int> g_warm_result{0};  // 0: empty, 1: complete, 2: partial, 3: SPIR-V cache unavailable
 std::atomic<int64_t> g_warm_show_until{0};
 // El panel de ajustes (ver hud.h): un cajón que sale del borde derecho, de un tercio del ancho de la pantalla y toda su
@@ -160,6 +160,8 @@ public:
         const bool bgra = format == VK_FORMAT_B8G8R8A8_UNORM || format == VK_FORMAT_B8G8R8A8_SRGB;
         if (!bgra && format != VK_FORMAT_R8G8B8A8_UNORM && format != VK_FORMAT_R8G8B8A8_SRGB) return;
         const bool warming = g_warm_active.load(std::memory_order_acquire);
+        if (!warming && g_warm_end_pending.exchange(false, std::memory_order_acq_rel))
+            g_warm_show_until.store(now + 1'500'000'000, std::memory_order_relaxed);
         const int64_t show_until = g_warm_show_until.load(std::memory_order_relaxed);
         if ((warming || now < show_until) && extent.width >= kWarmW && extent.height >= kWarmH + 24 &&
             reserve(uploads.loading, kWarmW, kWarmH)) {
@@ -821,6 +823,7 @@ void warmup_begin(uint32_t total) {
     g_warm_done.store(0, std::memory_order_relaxed);
     g_warm_result.store(total ? 2 : 0, std::memory_order_relaxed);
     g_warm_show_until.store(0, std::memory_order_relaxed);
+    g_warm_end_pending.store(false, std::memory_order_relaxed);
     g_warm_active.store(true, std::memory_order_release);
 }
 void warmup_progress(uint32_t done) { g_warm_done.store(done, std::memory_order_relaxed); }
@@ -828,9 +831,7 @@ void warmup_end(bool complete, bool cache_ready) {
     const uint32_t total = g_warm_total.load(std::memory_order_relaxed);
     g_warm_result.store(total == 0 ? 0 : !cache_ready ? 3 : complete ? 1 : 2, std::memory_order_relaxed);
     g_warm_active.store(false, std::memory_order_release);
-    const int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count();
-    g_warm_show_until.store(now + 1'500'000'000, std::memory_order_relaxed);
+    g_warm_end_pending.store(true, std::memory_order_release);
 }
 void generated_frame() { g_hud.generated_frame(); }
 void record(Uploads& uploads, VkCommandBuffer cmd, VkImage image, VkExtent2D extent, VkFormat format) {
