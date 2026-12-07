@@ -39,9 +39,11 @@ jobs:
           key: ffmpeg-android-${{ hashFiles('tools/build_ffmpeg.sh') }}
       - name: FFmpeg (video fallback)
         run: bash tools/build_ffmpeg.sh
-      - name: Build APK
+      - name: Build G99 test APK
         env:
           LUA_LAB: '1'
+          PACKAGE: com.sniper666.re6g99test
+          LABEL: RE6 G99 Test
         run: bash tools/build_apk.sh
       - uses: actions/upload-artifact@v4
         with:
