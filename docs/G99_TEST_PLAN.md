@@ -27,3 +27,7 @@ This branch is an isolated experimental build for the Infinix X6833B (Helio G99,
 ## Report
 
 Send the exact settings, scene, FPS and 1% low, temperature after the run, and the test app's `log.txt`. A screen recording is useful if there are visual artifacts, but do not use recording FPS as the primary benchmark.
+
+## Build artifact
+
+The GitHub Actions workflow uploads the test APK as the `re6port` artifact after a successful build. Download it from the workflow run's Artifacts section.
